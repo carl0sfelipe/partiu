@@ -122,3 +122,16 @@ O evento vem de um detector por regras (`regras-partiu-v1`), então a triagem j�
 `/api/perguntas`, `/api/cco/alertas` e `/api/eventos` aceitam `chuva_mm` (mm/h): o sábado do replay foi seco, então a chuva da demo é um **cenário simulado**. Com chuva, um ônibus muito mais lento que o normal dentro de área de risco vira `possivel_alagamento`, o agente pergunta a quem está a bordo e só a confirmação do passageiro leva a triagem a recomendar aviso.
 
 As agendas de outros passageiros, usadas no gráfico de planejamento, são sintéticas e gravadas com `simulado=1`.
+
+## Jaé (integração simulada)
+
+Um toque do cartão Jaé no validador diz que **a pessoa entrou naquele ônibus, naquele ponto, naquela hora**. O Partiu usa isso para:
+
+- **Confirmar a parada sem perguntar**: um "passou direto" com toque do Jaé no mesmo ônibus e ponto não chega ao CCO, e a pergunta aberta sobre aquele ônibus é respondida pelo próprio toque.
+- **Tirar o "tô aqui" da cabine sozinho** quando a pessoa embarca.
+- **Medir a espera real** (sinal → toque), e não só o que a previsão prometeu.
+- **Estimar a lotação** (toques nos últimos 35 min ÷ 80 lugares) na cabine e no CCO.
+- **Mostrar de onde a demanda sai de fato** (embarques por ponto e por linha), que alimenta o planejamento.
+- **Saber quem está a bordo** de um ônibus parado ou numa área alagada, para perguntar e avisar só essas pessoas.
+
+Sem identidade: a sessão do app é anônima e os painéis só mostram contagens. O volume de fundo (`simulado=1`) é sintético, gerado sobre o GPS real do replay ([partiu/jae.py](partiu/jae.py)); só os toques feitos no app refutam eventos. Endpoints: `POST /api/embarques`, `GET /api/jae/painel`. A integração real com a bilhetagem é proposta.

@@ -1071,3 +1071,39 @@ textarea.campo{resize:vertical;min-height:96px}
   .palco-demo{bottom:10px;padding:12px 14px;font-size:14px;gap:10px}
   .palco-demo button{position:absolute;right:10px;top:-15px;background:var(--ink)}
 }
+
+/* ---------- Jaé simulado ---------- */
+.jae-logo{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:24px;padding:0 6px;border-radius:7px;
+  background:#00A859;color:#fff;font:800 12px/1 var(--sans);letter-spacing:.01em}
+.jae-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:12px 14px;border-radius:var(--r-md);
+  border:1.5px dashed #00A859;background:#EAF8F0;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.jae-btn strong{display:block;font-size:15px}
+.jae-btn small{color:var(--muted);font-size:12px}
+.jae-btn:hover{background:#DDF3E7}
+.jae-ok{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:var(--r-md);background:#EAF8F0;border:1px solid #9AD9B6}
+.jae-ok b{display:block;font-size:15px}
+.jae-ok small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.nav-lotacao{position:relative;display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;overflow:hidden;
+  background:rgba(255,252,244,.08);border:1px solid var(--line-dark)}
+.nav-lotacao i{position:absolute;left:0;top:0;bottom:0;background:rgba(0,168,89,.45);z-index:0}
+.nav-lotacao.medio i{background:rgba(255,201,74,.5)}
+.nav-lotacao.cheio i{background:rgba(242,103,76,.6)}
+.nav-lotacao b,.nav-lotacao small{position:relative;z-index:1}
+.nav-lotacao small{font-family:var(--mono);font-size:9px;opacity:.8}
+.jae-painel{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--paper)}
+.jae-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.jae-head h2{font-size:16px;margin:0}
+.jae-head small{margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase}
+.jae-metricas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.jae-metricas div{background:var(--sand);border-radius:12px;padding:8px}
+.jae-metricas b{display:block;font-size:20px}
+.jae-metricas small{font-size:11px;color:var(--muted);line-height:1.25;display:block}
+.jae-sub{margin:12px 0 4px;font-size:12.5px;font-weight:600}
+.jae-sub small{font-weight:400;color:var(--muted)}
+.jae-lista{list-style:none;margin:0;padding:0;font-size:12.5px}
+.jae-lista li{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
+.jae-lista li span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jae-lista small{color:var(--muted)}
+.jae-barra{position:relative;width:70px;height:6px;border-radius:6px;background:var(--sand2);overflow:hidden}
+.jae-barra i{position:absolute;left:0;top:0;bottom:0;background:#00A859}
+.jae-nota{margin:10px 0 0;font-size:11.5px;color:var(--muted);line-height:1.4}

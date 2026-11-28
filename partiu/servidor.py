@@ -138,7 +138,10 @@ def motorista(id_veiculo: str, t: float):
                                 (servico, p["stop_id"], t, t - VALIDADE_SINAL)).fetchall()
             p["esperando"] = len(linhas_)
             p["acessibilidade"] = sorted({r[0] for r in linhas_ if r[0]})
-    return {"id_veiculo": id_veiculo, "servico": servico, "no_tracado": e is not None, "proximos_pontos": pts}
+    from .jae import a_bordo, CAPACIDADE
+    n = a_bordo(id_veiculo, t)
+    return {"id_veiculo": id_veiculo, "servico": servico, "no_tracado": e is not None, "proximos_pontos": pts,
+            "a_bordo_estimado": n, "lotacao_pct": min(100, round(100 * n / CAPACIDADE)), "fonte_lotacao": "Jaé simulado"}
 
 
 def sinais_ativos(t):
@@ -154,7 +157,7 @@ def eventos(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
     with trava: return detecta(replay, t, sinais_ativos(t), servico, chuva_mm)
 
 
-from . import rotas_agentes, planejamento  # noqa: E402,F401  (registra as rotas)
+from . import jae, rotas_agentes, planejamento  # noqa: E402,F401  (registra as rotas)
 
 
 if os.path.isdir(WEB):

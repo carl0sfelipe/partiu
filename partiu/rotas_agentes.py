@@ -8,6 +8,7 @@ from . import servidor as S
 from .agentes import agente_pergunta, agente_triagem, tem_llm
 from .detector import detecta, trajetoria
 from .gtfs import iso
+from .jae import parou_com_jae
 
 TIPOS_CCO = ("passou_direto", "possivel_alagamento", "parado", "buraco", "comboio")
 MAX_TRIAGENS_POR_CHAMADA = 6
@@ -85,6 +86,7 @@ def perguntas(sessao: str, t: float, chuva_mm: float = 0.0):
         with S.trava: evs = detecta(S.replay, t, [(sid, servico, stop_id, t_sim)], servico)
         for e in evs:
             if e["tipo"] != "passou_direto": continue
+            if parou_com_jae(e, t): continue        # o Jaé registrou alguém entrando ali: parou
             guarda_evento(e, t)
             roda_agente(e, t, [sessao])     # o evento nasceu do sinal desta pessoa: só ela pode confirmar
     # a bordo (Jaé simulado): ônibus parado ou possível alagamento com este passageiro dentro
@@ -140,7 +142,7 @@ def alertas(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
     S.janela(t)
     with S.trava: novos = detecta(S.replay, t, S.sinais_ativos(t), servico, chuva_mm)
     for e in novos:
-        if e["tipo"] in TIPOS_CCO: guarda_evento(e, t)
+        if e["tipo"] in TIPOS_CCO and not parou_com_jae(e, t): guarda_evento(e, t)
     with S.db() as c:
         evs = [json.loads(r[0]) for r in c.execute("select dados from eventos where t_sim<=? order by t_sim desc", (t,))]
         dec = {r["id_evento"]: dict(r) for r in c.execute("select * from decisoes")}
@@ -200,23 +202,7 @@ def eventos_csv():
     return f.getvalue()
 
 
-class Embarque(BaseModel):
-    sessao: str
-    id_veiculo: str
-    t: float
-
-
-@S.app.post("/api/embarques")
-def embarca(b: Embarque):
-    """Jaé SIMULADO: o passageiro 'valida o cartão' num ônibus. Prova de presença para o agente perguntar
-    a quem está a bordo. A integração real com o Jaé é proposta, não existe hoje."""
-    S.janela(b.t)
-    ant = S.replay.disponiveis(b.id_veiculo, b.t) if b.id_veiculo in S.replay.gps else []
-    if not ant: raise HTTPException(404, "veículo sem posição nesse instante")
-    with S.db() as c:
-        c.execute("insert into embarques (sessao, id_veiculo, servico, t_sim) values (?,?,?,?)", (b.sessao, b.id_veiculo, ant[-1][4], b.t))
-        c.execute("update sinais set ativo=0 where sessao=? and ativo=1", (b.sessao,))
-    return {"ok": True, "simulado": True}
+# /api/embarques (Jaé simulado) mora em jae.py
 
 
 @S.app.get("/api/chuva")

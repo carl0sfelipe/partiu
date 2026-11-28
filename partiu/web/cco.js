@@ -254,6 +254,23 @@
     }
   }
 
+  // ---------------------------------------------------------------- Jaé simulado
+  async function carregarJae() {
+    try {
+      var j = await api(consulta('/api/jae/painel', { t: Relogio.t() }));
+      var q = function (id) { return document.getElementById(id); };
+      q('jae-hora').textContent = j.embarques_ultima_hora;
+      q('jae-espera').textContent = j.espera_real_min == null ? '—' : j.espera_real_min + ' min';
+      q('jae-conv').textContent = j.sinais_ultima_hora ? j.sinais_que_embarcaram + ' de ' + j.sinais_ultima_hora : '—';
+      q('jae-cheios').innerHTML = (j.mais_cheios || []).map(function (v) {
+        return '<li><span>' + esc(v.id_veiculo) + ' · linha ' + esc(v.servico) + '</span><span class="jae-barra"><i style="width:' + v.lotacao_pct + '%"></i></span><b>' + v.lotacao_pct + '%</b></li>';
+      }).join('') || '<li>Sem embarques ainda.</li>';
+      q('jae-pontos').innerHTML = (j.pontos_mais_demandados || []).map(function (p) {
+        return '<li><span>' + esc(p.nome) + ' <small>linha ' + esc(p.servico) + '</small></span><b>' + p.n + '</b></li>';
+      }).join('') || '<li>Sem embarques ainda.</li>';
+    } catch (e) { console.error('jaé:', e.message); }
+  }
+
   async function decidir(idEvento, decisao, textoFinal) {
     var operador = OPERADOR;
     if (estado.ocupado) return;
@@ -331,5 +348,6 @@
   P.iniciarPagina(async function () {
     await carregar();
     aCada(MS_CICLO, carregar);
+    aCada(10000, carregarJae);
   });
 })();

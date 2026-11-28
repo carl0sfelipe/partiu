@@ -19,7 +19,7 @@
     mapa: $('#nav-mapa'), dist: $('#nav-dist'), ponto: $('#nav-ponto'), espera: $('#nav-espera'), n: $('#nav-n'), nLbl: $('#nav-n-lbl'),
     acess: $('#nav-acess'), alerta: $('#nav-alerta'), recado: $('#nav-recado'),
     linha: $('#nav-linha'), veiculo: $('#nav-veiculo'), id: $('#nav-id'), servico: $('#nav-servico'),
-    min: $('#nav-min'), hora: $('#nav-hora'), total: $('#nav-total'), lista: $('#nav-lista'), st: status($('#status-motorista'))
+    min: $('#nav-min'), lotacao: $('#nav-lotacao'), hora: $('#nav-hora'), total: $('#nav-total'), lista: $('#nav-lista'), st: status($('#status-motorista'))
   };
   var estado = {
     id: (params.get('v') || '').trim(), fixo: !!params.get('v'), servico: null,
@@ -192,6 +192,11 @@
       el.ponto.textContent = 'Fim do trajeto';
       el.espera.hidden = true;
       el.acess.innerHTML = '';
+    }
+    if (d.a_bordo_estimado != null) {
+      var pct = d.lotacao_pct || 0;
+      el.lotacao.className = 'nav-lotacao' + (pct >= 85 ? ' cheio' : pct >= 60 ? ' medio' : '');
+      el.lotacao.innerHTML = '<i style="width:' + pct + '%"></i><b>' + d.a_bordo_estimado + '</b> a bordo · ' + pct + '% <small>Jaé</small>';
     }
     var total = pts.reduce(function (s, x) { return s + (x.esperando || 0); }, 0);
     el.total.textContent = total;

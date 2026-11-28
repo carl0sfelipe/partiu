@@ -556,7 +556,18 @@
         '<div class="mensagem"><span class="here-check">' + ICON_CHECK + '</span>O motorista sabe que você está aqui</div>' +
         acessTexto(s.acessibilidade) +
         '<p class="dica">A cabine vê a contagem deste ponto — nunca o seu nome.</p></div>' +
+        '<button type="button" class="jae-btn" data-jae><span class="jae-logo" aria-hidden="true">Jaé</span>' +
+          '<span><strong>Entrei: paguei com Jaé</strong><small>simulado · o toque do cartão avisa o sistema</small></span></button>' +
         '<button type="button" class="undo-btn" data-cancelar>desfazer meu sinal</button>';
+    } else if (estado.embarque) {
+      el.hereStamp.hidden = true;
+      var m = estado.embarque;
+      el.sinalAcao.innerHTML = '<div class="jae-ok" aria-live="polite"><span class="jae-logo" aria-hidden="true">Jaé</span><div>' +
+        '<b>Você entrou no ' + esc(m.id_veiculo) + '</b>' +
+        (m.espera_min != null ? '<small>esperou ' + esc(m.espera_min) + ' min no ponto (medido pelo toque)</small>' : '') +
+        '<small>' + esc(m.a_bordo_estimado) + ' a bordo agora (estimativa pelo Jaé) · seu sinal saiu da cabine</small>' +
+        (m.perguntas_respondidas ? '<small>o toque já respondeu à IA: o ônibus parou</small>' : '') +
+        '</div></div><button type="button" class="undo-btn" data-novo-sinal>dar sinal de novo</button>';
     } else {
       el.hereStamp.hidden = true;
       var outro = (s && !(s.stop_id === estado.stopId && s.servico === estado.servico))
@@ -591,6 +602,19 @@
       el.statusSinal.erro(e.message);
       if (btn) btn.disabled = false;
     }
+  }
+  // Jaé simulado: o toque do cartão no validador do ônibus que está chegando.
+  async function embarcarJae() {
+    var prox = estado.ultimaPrevisao && (estado.ultimaPrevisao.proximos || [])[0];
+    if (!prox) { el.statusSinal.erro('Nenhum ônibus chegando para validar o Jaé.'); return; }
+    try {
+      var r = await api('/api/embarques', { metodo: 'POST',
+        corpo: { sessao: sessao, id_veiculo: prox.id_veiculo, t: Relogio.t(), stop_id: estado.stopId } });
+      estado.embarque = Object.assign({ id_veiculo: prox.id_veiculo }, r);
+      estado.sinal = null; guardarJSON(CHAVE_SINAL, null);
+      renderSinal(); atualizarPerguntas(); atualizarPrevisao();
+      toast('Jaé: embarque no ' + prox.id_veiculo + (r.espera_min != null ? ' após ' + r.espera_min + ' min de espera' : '') + '. Seu sinal saiu da cabine.');
+    } catch (e) { el.statusSinal.erro(e.message); }
   }
   async function cancelarSinal(silencioso) {
     var s = estado.sinal;
@@ -764,6 +788,8 @@
       return;
     }
     if (ev.target.closest('[data-enviar]')) { enviarSinal(); return; }
+    if (ev.target.closest('[data-jae]')) { embarcarJae(); return; }
+    if (ev.target.closest('[data-novo-sinal]')) { estado.embarque = null; renderSinal(); return; }
     if (ev.target.closest('[data-cancelar]')) cancelarSinal(false);
   });
   el.perguntas.addEventListener('click', function (ev) {
