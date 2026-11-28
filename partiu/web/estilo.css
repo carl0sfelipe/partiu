@@ -1255,3 +1255,8 @@ textarea.campo{resize:vertical;min-height:96px}
 .operator-screen .display{font-size:30px}
 @media (max-width:600px){.mesa-grade{grid-template-columns:1fr}.mesa-mapa{height:260px}.kpi b{font-size:26px}}
 @media (max-width:900px){.mesa-grade{grid-template-columns:minmax(0,1.2fr) minmax(240px,1fr)}.mesa-mapa{height:320px}}
+/* cabine "sempre para frente": o mapa gira pelo rumo do ônibus; maior que a tela para não aparecer canto */
+.nav-body .nav-mapa{inset:-45%;transform:rotate(var(--rot,0deg));transition:transform 1.2s ease}
+.nav-mapa .nav-pin{transform:translate(-50%,-50%) rotate(calc(-1 * var(--rot,0deg)))}
+.nav-mapa .leaflet-tooltip{transform:rotate(calc(-1 * var(--rot,0deg)))}
+.nav-mapa .leaflet-control-container{display:none}

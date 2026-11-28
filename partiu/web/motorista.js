@@ -59,12 +59,23 @@
         .addTo(camadas.pontos);
     });
   }
+  // Mapa "sempre para frente" (como navegador): gira o mapa pelo rumo do ônibus e o mantém no centro.
+  var ultimaPos = null, rumo = 0;
+  function girar(lat, lon) {
+    if (ultimaPos && (ultimaPos[0] !== lat || ultimaPos[1] !== lon)) {
+      var dy = lat - ultimaPos[0], dx = (lon - ultimaPos[1]) * Math.cos(lat * Math.PI / 180);
+      if (Math.sqrt(dx * dx + dy * dy) * 111000 > 8) rumo = Math.atan2(dx, dy) * 180 / Math.PI;   // graus a partir do norte
+    }
+    ultimaPos = [lat, lon];
+    el.mapa.style.setProperty('--rot', (-rumo).toFixed(1) + 'deg');
+  }
   function moverOnibus(lat, lon) {
     if (!mapa || lat == null) return;
+    girar(lat, lon);
     var ic = L.divIcon({ className: '', iconSize: null, html: '<span class="nav-bus" aria-hidden="true">▲</span>' });
     if (!camadas.onibus) camadas.onibus = L.marker([lat, lon], { icon: ic, zIndexOffset: 1000 }).addTo(mapa);
     else camadas.onibus.setLatLng([lat, lon]);
-    mapa.setView([lat, lon], Math.max(mapa.getZoom(), 15), { animate: true });
+    mapa.setView([lat, lon], Math.max(mapa.getZoom(), 16), { animate: true });
   }
   function desenharAreas() {
     if (!mapa) return;
