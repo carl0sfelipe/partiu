@@ -44,8 +44,8 @@
     acessibilidade: $('#acessibilidade'), sinalAcao: $('#sinal-acao'), statusSinal: status($('#status-sinal')),
     perguntas: $('#perguntas'), statusPerguntas: status($('#status-perguntas')),
     proximos: $('#proximos'), busList: $('#bus-list'), teaserDriver: $('#teaser-driver'),
-    agenda: $('#agenda'), agendaDias: $('#agenda-dias'), agendaHora: $('#agenda-hora'), agendaLista: $('#agenda-lista'),
-    agendaProgresso: $('#agenda-progresso'), statusAgenda: status($('#status-agenda')),
+    // o planejador da semana (formulário, lista, progresso) é do agenda.js; aqui só os avisos da agenda
+    agenda: null, agendaDias: null, agendaHora: null, agendaLista: null, agendaProgresso: null, statusAgenda: status(null),
     poster: $('.poster')
   };
 
@@ -929,7 +929,7 @@
     estado.diasAgenda[d] = !estado.diasAgenda[d];
     renderAgenda();
   });
-  if ($('#agenda-salvar')) $('#agenda-salvar').addEventListener('click', salvarAgenda);
+
   if (el.agendaLista) el.agendaLista.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-apagar-agenda]');
     if (b) apagarAgenda(Number(b.getAttribute('data-apagar-agenda')));

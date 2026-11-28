@@ -32,11 +32,11 @@ confere() {
     grep -qF -- "$e" <<<"$cod" && ok "$pag usa $e" || falha "$pag não usa $e"
   done
 }
-[ -s "$DIR/passageiro.html" ] && confere passageiro.html /api/relogio /api/linhas /api/previsao /api/sinais /api/perguntas /static/agenda.html
+[ -s "$DIR/passageiro.html" ] && confere passageiro.html /api/relogio /api/linhas /api/previsao /api/sinais /api/perguntas /api/agenda planejador
 [ -s "$DIR/agenda.html" ] && confere agenda.html /api/agenda /api/agenda/avisos
 # a home é o palco: as três telas em iframes, no mesmo relógio, com o cenário de chuva
 [ -s "$DIR/index.html" ] && confere index.html /api/relogio passageiro.html?embed=1 motorista.html?embed=1 cco.html?embed=1 data-chuva
-grep -q 'id="agenda-dias"' "$DIR/passageiro.html" && falha "a agenda deveria estar só em agenda.html" || ok "agenda fora do app do passageiro"
+grep -q 'id="planejador"' "$DIR/passageiro.html" && ok "planejador da semana dentro do app do passageiro" || falha "falta o planejador no app do passageiro"
 [ -s "$DIR/motorista.html" ] && confere motorista.html /api/relogio /api/motorista/ /api/linhas/ leaflet chuva
 [ -s "$DIR/cco.html" ] && confere cco.html /api/relogio /api/cco/alertas chuva_mm /decisao /api/decisoes.csv /api/eventos.csv
 

@@ -1190,3 +1190,16 @@ textarea.campo{resize:vertical;min-height:96px}
 .proposta-ops{margin:4px 0 8px;font-size:12px;color:var(--muted)}
 .palco-cenas label{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--sans);margin-left:6px;cursor:pointer}
 .btn-dev{border:1px dashed var(--coral);background:var(--coral-soft);color:var(--coral-ink);border-radius:999px;padding:6px 12px;font:600 12px var(--sans);cursor:pointer;white-space:nowrap}
+/* ---------- planejador da semana (dentro do app do passageiro) ---------- */
+.planejador{margin:14px 0;border:1.5px solid var(--lime);border-radius:var(--r-md);background:var(--ink);color:var(--paper);overflow:hidden}
+.planejador summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer}
+.planejador summary::-webkit-details-marker{display:none}
+.planejador summary b{display:block;font-size:16px;color:var(--lime)}
+.planejador summary small{display:block;font-size:12.5px;line-height:1.35;color:var(--teal-muted);margin-top:2px}
+.plan-ico{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:var(--lime);color:var(--ink);font-size:18px}
+.plan-cta{flex:0 0 auto;margin-left:auto;background:var(--lime);color:var(--ink);border-radius:999px;padding:6px 12px;font:700 12px var(--sans)}
+.planejador[open] .plan-cta{background:transparent;color:var(--lime);border:1px solid var(--lime)}
+.planejador[open] .plan-cta::after{content:" ✕"}
+.plan-corpo{background:var(--paper);color:var(--ink);padding:12px 14px 14px}
+.plan-corpo .linha-box{margin:8px 0}
+.plan-corpo .next-buses{margin:10px 0 6px}

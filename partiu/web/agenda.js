@@ -13,7 +13,7 @@
   var el = {
     linha: $('#ag-linha'), sentidos: $('#ag-sentidos'), campoPonto: $('#ag-campo-ponto'), ponto: $('#ag-ponto'),
     dias: $('#agenda-dias'), hora: $('#agenda-hora'), lista: $('#agenda-lista'), progresso: $('#agenda-progresso'),
-    avisos: $('#avisos-agenda'), st: status($('#status-agenda'))
+    avisos: document.getElementById('planejador') ? null : $('#avisos-agenda'), st: status($('#status-agenda'))
   };
   var estado = { linhas: [], linha: null, sentido: null, dias: {}, itens: [], nomes: {} };
 
@@ -75,6 +75,7 @@
     await avisos();
   }
   async function avisos() {
+    if (!el.avisos) return;   // no app do passageiro os avisos da agenda já aparecem no topo
     if (!estado.itens.length) { el.avisos.innerHTML = ''; return; }
     try {
       var lista = await api(consulta('/api/agenda/avisos', { sessao: sessao, t: Relogio.t() }));
@@ -93,7 +94,7 @@
     try {
       await api('/api/agenda', { metodo: 'POST', corpo: { sessao: sessao, dias: dias, servico: el.linha.value, stop_id: el.ponto.value, hora: el.hora.value } });
       estado.dias = {}; renderDias(); el.st.ok();
-      toast('Agenda salva. Perto da hora, o aviso aparece no app.');
+      toast('Viagem adicionada. Perto da hora, o aviso aparece no app. +pontos!');
       carregar();
     } catch (e) { el.st.erro(e.message); }
   }
@@ -111,9 +112,15 @@
     catch (e) { el.st.erro(e.message); }
   });
 
-  P.iniciarPagina(async function () {
+  async function boot() {
     try { await carregarLinhas(); } catch (e) { el.st.erro(e.message); }
     await carregar();
     aCada(10000, avisos);
-  });
+  }
+  // Página própria (agenda.html) ou embutido no app do passageiro (o passageiro já iniciou o relógio).
+  if (document.getElementById('planejador')) {
+    (async function espera() { while (!Relogio.cfg) await new Promise(function (r) { setTimeout(r, 300); }); boot(); })();
+    var pl = document.getElementById('planejador');
+    pl.addEventListener('toggle', function () { if (pl.open) carregar(); });
+  } else P.iniciarPagina(boot);
 })();

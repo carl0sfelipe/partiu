@@ -10,7 +10,7 @@
 <!-- Leaflet via CDN (unpkg), sem build nem framework. -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="/static/estilo.css?v=22">
+<link rel="stylesheet" href="/static/estilo.css?v=23">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -246,11 +246,55 @@
               <div class="bus-list" id="bus-list"></div>
               <p class="range-note">Quando a gente sabe menos, a janela abre mais. É de propósito.</p>
             </section>
-            <!-- Agenda da semana: página própria. -->
-            <a class="agenda-link" href="/static/agenda.html">
-              <span><b>Programar minha semana</b><small>avisos antes dos dias e horas em que você pega ônibus</small></span>
-              <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
-            </a>
+            <!-- Planejador da semana: sugestão que expande aqui mesmo (CRUD de viagens: ida, volta, quantas quiser). -->
+            <details class="planejador" id="planejador">
+              <summary>
+                <span class="plan-ico" aria-hidden="true">★</span>
+                <span><b>Quer ganhar mais pontos?</b><small>Planeje sua semana e receba avisos antes de qualquer coisa acontecer com as suas linhas: ida, volta, todas as viagens.</small></span>
+                <span class="plan-cta">planejar</span>
+              </summary>
+              <div class="plan-corpo">
+                <p class="tiny">Adicione cada viagem (linha, ponto, dias e hora). Ex.: ida ao trabalho às 07:40 e volta às 18:10.</p>
+                <section class="linha-box" aria-label="Linha e ponto">
+              <div class="linha-corpo">
+                <div>
+                  <label class="rotulo-campo" for="ag-linha">Linha</label>
+                  <select id="ag-linha" class="campo"><option value="">Carregando linhas…</option></select>
+                </div>
+                <div class="sentidos" id="ag-sentidos" role="group" aria-label="Sentido da linha"></div>
+                <div id="ag-campo-ponto" hidden>
+                  <label class="rotulo-campo" for="ag-ponto">Ponto de ônibus</label>
+                  <select id="ag-ponto" class="campo"></select>
+                </div>
+                <div>
+                  <span class="rotulo-campo">Dias</span>
+                  <div class="chips" id="agenda-dias" role="group" aria-label="Dias da semana">
+                    <button type="button" class="chip" data-dia="seg" aria-pressed="false">seg</button>
+                    <button type="button" class="chip" data-dia="ter" aria-pressed="false">ter</button>
+                    <button type="button" class="chip" data-dia="qua" aria-pressed="false">qua</button>
+                    <button type="button" class="chip" data-dia="qui" aria-pressed="false">qui</button>
+                    <button type="button" class="chip" data-dia="sex" aria-pressed="false">sex</button>
+                    <button type="button" class="chip" data-dia="sab" aria-pressed="false">sáb</button>
+                    <button type="button" class="chip" data-dia="dom" aria-pressed="false">dom</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="rotulo-campo" for="agenda-hora">Hora</label>
+                  <div class="campo-linha">
+                    <input type="time" class="campo" id="agenda-hora" value="07:40" step="60">
+                    <button type="button" class="btn btn-primario" id="agenda-salvar">Adicionar viagem</button>
+                  </div>
+                </div>
+                <p class="status" id="status-agenda" role="status"></p>
+              </div>
+            </section>
+                <section class="next-buses" aria-labelledby="ag-lista-titulo">
+              <div class="section-head"><h2 id="ag-lista-titulo">Minhas viagens planejadas</h2></div>
+              <ul id="agenda-lista" class="previsao"></ul>
+            </section>
+                <p class="behind-copy" id="agenda-progresso">—</p>
+              </div>
+            </details>
 
             <!-- 7: as outras cadeiras (link discreto para o CCO). -->
             <section class="behind" aria-labelledby="behind-title">
@@ -296,7 +340,8 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/static/app.js?v=22"></script>
-<script src="/static/passageiro.js?v=22"></script>
+<script src="/static/app.js?v=23"></script>
+<script src="/static/agenda.js?v=23"></script>
+<script src="/static/passageiro.js?v=23"></script>
 </body>
 </html>
