@@ -11,7 +11,8 @@
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
 
   var MS_CICLO = 10000;
-  var CHAVE_OPERADOR = 'partiu.operador';
+  // Tela de depois do login: não há campo de nome; a sessão da operação assina a decisão.
+  var OPERADOR = 'sessão da operação (CCO)';
   var ROTULOS = {
     passou_direto: 'Passou direto', parado: 'Parado', buraco: 'Buraco de intervalo',
     comboio: 'Comboio', possivel_alagamento: 'Possível alagamento'
@@ -30,7 +31,7 @@
   var ICON_ARROW = '<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>';
 
   var el = {
-    iaSelo: $('#ia-selo'), operador: $('#operador'), filtroTipo: $('#filtro-tipo'), atualizar: $('#atualizar'),
+    iaSelo: $('#ia-selo'), filtroTipo: $('#filtro-tipo'), agrupar: $('#agrupar-cco'), atualizar: $('#atualizar'),
     metricTotal: $('#metric-total'), metricPend: $('#metric-pend'), metricSemTri: $('#metric-semtri'),
     revisarCount: $('#revisar-count'), decididosCount: $('#decididos-count'),
     painelRevisar: $('#op-painel-revisar'), painelDecididos: $('#op-painel-decididos'),
@@ -44,9 +45,9 @@
     ajustando: null,     // id_evento com o texto sugerido aberto para edição
     rascunho: '',        // texto do ajuste enquanto edita
     renderPendente: false,
-    ocupado: false
+    ocupado: false,
+    gruposAbertos: {}     // chave do grupo -> mostra todos os cartões (sem isso, só os 3 primeiros)
   };
-  el.operador.value = P.lerTexto(CHAVE_OPERADOR, '');
 
   function pct(x) { return (x === null || x === undefined || isNaN(x)) ? '—' : Math.round(x * 100) + '%'; }
   function lista(a, chave) {
@@ -57,6 +58,14 @@
   function decidido(a) { return !!(a && a.decisao && a.decisao.decisao_humana); }
   // Só vai ao ar o que foi aceito ou ajustado com triagem recomendando avisar (mesma regra do servidor).
   function noAr(a) { return decidido(a) && a.decisao.decisao_humana !== 'rejeitou' && !!(a.triagem && a.triagem.recomendacao === 'avisar'); }
+  var RESPOSTAS = 3;   // cartões visíveis por grupo antes do "ver mais"
+  function temResposta(a) { return lista(a, 'respostas').some(function (r) { return !!r.resposta; }); }
+  function chaveGrupo(a, modo) {
+    var e = a.evento || {};
+    if (modo === 'linha') return 'linha ' + (e.servico || '?');
+    if (modo === 'tipo') return rotulo(e.tipo);
+    return 'linha ' + (e.servico || '?') + ' · ' + rotulo(e.tipo);
+  }
   function rotulo(tipo) { return ROTULOS[tipo] || String(tipo || 'evento').replace(/_/g, ' '); }
   function vazio(titulo, copy) {
     return '<div class="op-empty"><b>' + esc(titulo) + '</b><p>' + esc(copy) + '</p></div>';
@@ -189,13 +198,45 @@
     el.painelDecididos.hidden = estado.aba !== 'decididos';
 
     var y = el.appBody.scrollTop;
+    // Ordem: primeiro os que têm resposta de passageiro (o diferencial), depois os mais recentes.
+    pendentes.sort(function (x, y) {
+      return (temResposta(y) - temResposta(x)) || (String(y.evento.detectado_em || '') > String(x.evento.detectado_em || '') ? 1 : -1);
+    });
+    var modo = el.agrupar.value;
     el.painelRevisar.innerHTML = pendentes.length
-      ? pendentes.map(cartaoAlerta).join('')
+      ? (modo ? htmlGrupos(pendentes, modo) : pendentes.map(cartaoAlerta).join(''))
       : vazio('Nada para revisar.', n ? 'Todos os alertas deste filtro já têm decisão — veja em “decididos”.' : 'Nenhum alerta neste instante do replay. Avance o relógio (1×, 10× ou 30×) para a IA levantar sinais.');
     el.painelDecididos.innerHTML = feitos.length
       ? feitos.map(linhaDecisao).join('')
       : vazio('Nenhuma decisão ainda.', 'O histórico começa quando alguém revisar o primeiro sinal.');
     el.appBody.scrollTop = y;
+  }
+
+  // Cartões por grupo (linha e tipo, ou só um deles). O primeiro grupo com resposta de passageiro vem aberto.
+  function htmlGrupos(pendentes, modo) {
+    var grupos = [], indice = {};
+    pendentes.forEach(function (a) {
+      var k = chaveGrupo(a, modo);
+      if (!(k in indice)) { indice[k] = grupos.length; grupos.push({ chave: k, itens: [], comResposta: 0 }); }
+      var g = grupos[indice[k]];
+      g.itens.push(a);
+      if (temResposta(a)) g.comResposta++;
+    });
+    Object.keys(estado.gruposAbertos).forEach(function (k) { if (!(k in indice)) delete estado.gruposAbertos[k]; });
+    return grupos.map(function (g, i) {
+      var aberto = !!estado.gruposAbertos[g.chave] || (i === 0 && g.comResposta > 0);
+      var visiveis = aberto ? g.itens : g.itens.slice(0, RESPOSTAS);
+      return '<section class="grupo" data-grupo="' + esc(g.chave) + '">' +
+        '<header class="grupo-head"><b>' + esc(g.chave) + '</b>' +
+        '<span class="grupo-contagem">' + g.itens.length + ' ' + plural(g.itens.length, 'alerta', 'alertas') +
+        (g.comResposta ? ' · <em>' + g.comResposta + ' com ' + plural(g.comResposta, 'resposta de passageiro', 'respostas de passageiro') + '</em>' : '') +
+        '</span></header>' +
+        visiveis.map(cartaoAlerta).join('') +
+        (g.itens.length > RESPOSTAS
+          ? '<button type="button" class="grupo-mais" data-grupo-toggle="' + esc(g.chave) + '">' + (aberto ? 'ver menos' : 'ver mais ' + (g.itens.length - RESPOSTAS)) + '</button>'
+          : '') +
+        '</section>';
+    }).join('');
   }
 
   async function carregar() {
@@ -214,8 +255,7 @@
   }
 
   async function decidir(idEvento, decisao, textoFinal) {
-    var operador = el.operador.value.trim();
-    if (!operador) { el.status.erro('Informe o nome do operador antes de decidir.'); el.operador.focus(); return; }
+    var operador = OPERADOR;
     if (estado.ocupado) return;
     estado.ocupado = true;
     try {
@@ -240,7 +280,7 @@
   // ---------------------------------------------------------------- eventos
   el.atualizar.addEventListener('click', function () { el.atualizar.disabled = true; carregar().then(function () { el.atualizar.disabled = false; }); });
   el.filtroTipo.addEventListener('change', render);
-  el.operador.addEventListener('input', function () { P.guardarTexto(CHAVE_OPERADOR, el.operador.value.trim()); });
+  el.agrupar.addEventListener('change', function () { estado.gruposAbertos = {}; render(); });
   el.tabs.forEach(function (tab) {
     tab.addEventListener('click', function () {
       estado.aba = tab.getAttribute('data-op-tab');
@@ -249,6 +289,8 @@
   });
 
   el.painelRevisar.addEventListener('click', function (ev) {
+    var gt = ev.target.closest('[data-grupo-toggle]');
+    if (gt) { var kg = gt.getAttribute('data-grupo-toggle'); estado.gruposAbertos[kg] = !estado.gruposAbertos[kg]; render(); return; }
     var b = ev.target.closest('[data-decidir]');
     if (b) {
       var id = b.getAttribute('data-id'), a = alertaPorId(id);

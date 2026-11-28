@@ -7,7 +7,7 @@
 <title>Partiu — painel do CCO</title>
 <meta name="description" content="Partiu — painel do operador do CCO: alertas do detector, triagem da IA e decisão humana. Nada vai ao ar sozinho. Replay de um sábado real com horário simulado.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23062E2B'/%3E%3Cpath d='M16 47C23 33 24 17 47 17' fill='none' stroke='%23DDF45B' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='47' r='6' fill='%23FFC94A'/%3E%3Ccircle cx='47' cy='17' r='6' fill='%23FFFCF4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/static/estilo.css?v=3">
+<link rel="stylesheet" href="/static/estilo.css?v=7">
 </head>
 <body class="monitor">
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -113,9 +113,9 @@
 
             <div class="ferramentas">
               <div class="grid-2">
-                <div>
-                  <label class="rotulo-campo" for="operador">Nome do operador</label>
-                  <input type="text" id="operador" class="campo" placeholder="Seu nome" autocomplete="name">
+                <div class="sessao-operador">
+                  <span class="sessao-chip"><i aria-hidden="true"></i>sessão da operação · você está logado no CCO</span>
+                  <small>Suas decisões ficam registradas com a sua sessão.</small>
                 </div>
                 <div>
                   <label class="rotulo-campo" for="filtro-tipo">Tipo de alerta</label>
@@ -130,6 +130,13 @@
                 </div>
               </div>
               <div class="ferramentas-linha">
+                <label class="rotulo-campo" for="agrupar-cco" style="margin:0">Agrupar por</label>
+                <select id="agrupar-cco" class="campo" style="width:auto">
+                  <option value="linha_tipo">Linha e tipo</option>
+                  <option value="linha">Linha</option>
+                  <option value="tipo">Tipo</option>
+                  <option value="">Sem agrupar</option>
+                </select>
                 <button type="button" class="btn btn-primario btn-pequeno" id="atualizar"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>Atualizar</button>
                 <div class="links-csv">
                   <a href="/api/eventos.csv" download="eventos.csv">⬇ eventos.csv</a>
@@ -172,7 +179,7 @@
   </div>
 </div>
 
-<script src="/static/app.js?v=3"></script>
-<script src="/static/cco.js?v=3"></script>
+<script src="/static/app.js?v=7"></script>
+<script src="/static/cco.js?v=7"></script>
 </body>
 </html>

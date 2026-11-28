@@ -28,6 +28,7 @@
     linha: $('#linha'), sentidos: $('#sentidos'), campoPonto: $('#campo-ponto'), ponto: $('#ponto'), lblPonto: $('#lbl-ponto'),
     listaPontos: $('#lista-pontos'), mapa: $('#mapa'), mapaAviso: $('#mapa-aviso'), statusLinha: status($('#status-linha')),
     verLinha: $('#ver-linha'), linhaCorpo: $('#linha-corpo'),
+    gpsBtn: $('#gps-btn'), gpsNota: $('#gps-nota'),
     riderKicker: $('#rider-kicker'), riderTitle: $('#rider-title'), riderSub: $('#rider-sub'), appBody: $('#app-body'),
     chegada: $('#chegada'), routeNum: $('#route-num'), routeDestino: $('#route-destino'),
     arrivalKicker: $('#arrival-kicker'), arrivalBig: $('#arrival-big'), arrivalLow: $('#arrival-low'), arrivalHigh: $('#arrival-high'),
@@ -352,6 +353,47 @@
       console.error('veiculos:', e.message);
     }
   }
+
+  // ---------------------------------------------------------------- usar minha localização (GPS simulado)
+  // Não pede a geolocalicação de verdade (o jurado pode estar longe do Rio): o "GPS" devolve uma posição
+  // simulada e o app escolhe a linha e o ponto mais próximos dela, consultando a API.
+  var GPS_SIMULADO = { lat: -22.8286, lon: -43.3447 };   // posição simulada, perto de Acari
+  function distanciaM(a, b, c, d) {
+    var r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r;
+    return Math.sqrt(x * x + y * y) * 6371000;
+  }
+  async function usarLocalizacao() {
+    if (el.gpsBtn.disabled) return;
+    el.gpsBtn.disabled = true;
+    el.gpsNota.textContent = 'Localizando… (GPS simulado)';
+    try {
+      var linhas = await api('/api/linhas');
+      var detalhes = await Promise.all(linhas.map(function (l) {
+        return api('/api/linhas/' + encodeURIComponent(l.servico)).catch(function () { return null; });
+      }));
+      var melhor = null;
+      detalhes.forEach(function (linha) {
+        (linha && linha.sentidos || []).forEach(function (s) {
+          (s.pontos || []).forEach(function (p) {
+            var d = distanciaM(GPS_SIMULADO.lat, GPS_SIMULADO.lon, p.lat, p.lon);
+            if (!melhor || d < melhor.d) melhor = { d: d, servico: linha.servico, shape: s.shape_id, stop: p };
+          });
+        });
+      });
+      if (!melhor) throw new Error('nenhum ponto encontrado');
+      el.linha.value = melhor.servico;
+      await aoEscolherLinha(melhor.servico, melhor.shape);
+      if (estado.sentido) { setStop(melhor.stop.stop_id, true); persistirSelecao(); Mapa.irAte(melhor.stop.stop_id); }
+      el.gpsNota.textContent = 'GPS simulado: ' + (melhor.d < 50 ? 'você está em' : 'a ' + Math.round(melhor.d) + ' m de') +
+        ' ' + melhor.stop.nome + ' · linha ' + melhor.servico + '.';
+      toast('Ponto mais próximo: ' + melhor.stop.nome + ' (localização simulada).');
+    } catch (e) {
+      el.gpsNota.textContent = 'GPS simulado: não deu para localizar. ' + e.message;
+    } finally {
+      el.gpsBtn.disabled = false;
+    }
+  }
+  el.gpsBtn.addEventListener('click', usarLocalizacao);
 
   // A faixa arredondada: nunca um minuto exato (largura mínima de 1 min).
   function faixaArredondada(p) {

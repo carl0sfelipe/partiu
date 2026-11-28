@@ -10,7 +10,7 @@
 <!-- Leaflet via CDN (unpkg), sem build nem framework. -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="/static/estilo.css?v=3">
+<link rel="stylesheet" href="/static/estilo.css?v=7">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -130,6 +130,10 @@
                 <div id="campo-ponto" hidden>
                   <label class="rotulo-campo" for="ponto" id="lbl-ponto">Ponto de ônibus</label>
                   <select id="ponto" class="campo"></select>
+                  <button type="button" class="gps-btn" id="gps-btn" title="Localização simulada: não usa o GPS de verdade">
+                    <svg class="icon" aria-hidden="true"><use href="#i-route"/></svg>usar minha localização
+                  </button>
+                  <p class="gps-nota" id="gps-nota">GPS simulado: acha o ponto de ônibus mais próximo de onde você está.</p>
                 </div>
                 <div class="mapa-wrap">
                   <div id="mapa" role="application" aria-label="Mapa da linha com pontos e ônibus"></div>
@@ -280,7 +284,7 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/static/app.js?v=3"></script>
-<script src="/static/passageiro.js?v=3"></script>
+<script src="/static/app.js?v=7"></script>
+<script src="/static/passageiro.js?v=7"></script>
 </body>
 </html>
