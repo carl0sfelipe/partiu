@@ -75,11 +75,16 @@
   }
   function peso(a) {
     var e = a.evento;
-    return (a.pergunta_proposta ? 50 : 0) + ((a.respostas || []).length ? 40 : 0) + (e.tipo === 'relato_passageiro' ? 30 + (e.n || 1) * 5 : 0) +
+    var idade = Math.max(0, Relogio.t() - (Date.parse(e.detectado_em) / 1000 || 0));
+    return Math.max(0, 30 - idade / 30) + (a.pergunta_proposta ? 50 : 0) + ((a.respostas || []).length ? 40 : 0) + (e.tipo === 'relato_passageiro' ? 30 + (e.n || 1) * 5 : 0) +
       (e.tipo === 'possivel_alagamento' ? 35 : 0) + (e.tipo === 'passou_direto' ? 20 : 0) + (a.triagem ? a.triagem.confianca * 10 : 0);
   }
   function renderFila(alertas) {
-    var pend = alertas.filter(function (a) { return !a.decisao; }).sort(function (x, y) { return peso(y) - peso(x); }).slice(0, 3);
+    // Só o que é de agora (últimos 15 min do replay): alertas velhos de outras sessões não entram na fila.
+    var t = Relogio.t();
+    var quando = function (a) { return Date.parse(a.evento.detectado_em) / 1000 || 0; };
+    var pend = alertas.filter(function (a) { var q = quando(a); return !a.decisao && q <= t + 5 && q >= t - 15 * 60; })
+      .sort(function (x, y) { return (peso(y) - peso(x)) || (quando(y) - quando(x)); }).slice(0, 3);
     var el = $('#mesa-fila');
     if (!pend.length) { el.innerHTML = '<p class="fila-vazia">Nada precisa de você agora. ✓</p>'; return; }
     el.innerHTML = pend.map(function (a) {

@@ -1253,4 +1253,5 @@ textarea.campo{resize:vertical;min-height:96px}
 .monitor .role-pad{display:block!important}
 .monitor .role-pad > *{grid-column:auto!important;grid-row:auto!important}
 .operator-screen .display{font-size:30px}
-@media (max-width:760px){.mesa-grade{grid-template-columns:1fr}.mesa-mapa{height:260px}.kpi b{font-size:26px}}
+@media (max-width:600px){.mesa-grade{grid-template-columns:1fr}.mesa-mapa{height:260px}.kpi b{font-size:26px}}
+@media (max-width:900px){.mesa-grade{grid-template-columns:minmax(0,1.2fr) minmax(240px,1fr)}.mesa-mapa{height:320px}}
