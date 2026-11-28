@@ -34,6 +34,13 @@
     $('#k-aum').textContent = r.filter(function (x) { return x.acao !== 'reduzir'; }).length;
     $('#k-red').textContent = r.filter(function (x) { return x.acao === 'reduzir'; }).length;
     $('#k-pass').textContent = dados.passageiros_com_agenda;
+    // dia sem nenhuma agenda: não é "zero demanda", é falta de dado
+    var semDado = !dados.passageiros_com_agenda;
+    ['#k-pend', '#k-aum', '#k-red', '#k-pass'].forEach(function (k) { if (semDado) $(k).textContent = '—'; });
+    var aviso = document.getElementById('sem-dado');
+    if (!aviso) { aviso = document.createElement('p'); aviso.id = 'sem-dado'; aviso.className = 'sem-dado'; $('.plan-kpis').after(aviso); }
+    aviso.hidden = !semDado;
+    aviso.textContent = 'Ainda não há agendas de passageiros para este dia. Sem dado, o planejamento mantém a frota no mínimo legal da concessão.';
     renderRecs(); renderHeat(); renderDetalhe();
   }
 
