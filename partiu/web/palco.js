@@ -41,18 +41,26 @@
   var botao = $('[data-demo]');
   var barra = $('[data-demo-barra]');
   var elN = $('[data-demo-n]'), elTexto = $('[data-demo-texto]');
-  var demo = { token: 0, rodando: false };   // token muda a cada início/pular: os passos antigos se encerram sozinhos
+  var demo = { token: 0, rodando: false, passo: 0, alvo: 0 };   // token muda a cada início/pular: os passos antigos se encerram sozinhos
 
   function tela(nome) { return document.querySelector('[data-tela="' + nome + '"]'); }
   function doc(nome) { try { return tela(nome).contentDocument; } catch (e) { return null; } }
   function ativo(tk) { return demo.rodando && demo.token === tk; }
-  function pausa(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  // pausa interrompível: ▶ avança (alvo > passo) e ◀ refaz a demo em avanço rápido até o passo anterior.
+  function pulando() { return demo.alvo > demo.passo; }
+  function pausa(ms) {
+    return new Promise(function (r) {
+      var fim = Date.now() + ms;
+      (function tic() { if (pulando() || Date.now() >= fim) r(); else setTimeout(tic, 100); })();
+    });
+  }
   // Espera `condicao` devolver algo, consultando a cada `passo` ms. Devolve null se estourar o tempo.
-  async function esperar(tk, condicao, msMax, passo) {
+  async function esperar(tk, condicao, msMax, passo, firme) {
     var fim = Date.now() + msMax;
     while (ativo(tk) && Date.now() < fim) {
       try { var v = await condicao(); if (v) return v; } catch (e) { /* tenta de novo */ }
-      await pausa(passo || 400);
+      if (pulando() && !firme) return null;
+      await new Promise(function (r) { setTimeout(r, passo || 400); });
     }
     return null;
   }
@@ -97,6 +105,7 @@
   }
   var ALVO = {};   // o roteiro chama rolar() em cada passo
   function legenda(n, texto, onde) {
+    demo.passo = n;
     elN.textContent = n + '/' + TOTAL;
     elTexto.innerHTML = texto;
     barra.hidden = false;
@@ -155,7 +164,7 @@
 
   async function rodarDemo() {
     var tk = ++demo.token;
-    demo.rodando = true;
+    demo.rodando = true; demo.passo = 0;
     botao.disabled = true;
     botao.textContent = 'demo rodando…';
     pagina.classList.add('palco-demo-on');
@@ -176,7 +185,7 @@
       recarregar(tela('motorista'), SRC_CABINE);
       recarregar(tela('passageiro'));
       legenda(1, '10:38 · linha 388, ponto <b>' + esc(nome) + '</b>. O próximo ônibus chega numa <b>janela</b>, não num minuto exato.', 'passageiro');
-      var pronto = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-enviar]'); }, 60000);
+      var pronto = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-enviar]'); }, 60000, 400, true);
       if (!ativo(tk)) return;
       if (!pronto) throw new Error('o app de quem espera não carregou');
       rolar('passageiro', '#chegada');
@@ -265,7 +274,14 @@
       }
     }
   }
-  botao.addEventListener('click', rodarDemo);
+  botao.addEventListener('click', function () { demo.alvo = 0; rodarDemo(); });
+  $('[data-demo-prox]').addEventListener('click', function () { if (demo.rodando) demo.alvo = demo.passo + 1; });
+  $('[data-demo-ant]').addEventListener('click', function () {
+    if (!demo.rodando) return;
+    var alvo = Math.max(1, demo.passo - 1);
+    demo.passo = 0; demo.alvo = alvo;
+    rodarDemo();
+  });
   $('[data-demo-pular]').addEventListener('click', function () {
     demo.token++;
     encerrar('▶ demo guiada');

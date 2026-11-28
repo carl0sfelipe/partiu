@@ -1109,3 +1109,5 @@ textarea.campo{resize:vertical;min-height:96px}
 .jae-nota{margin:10px 0 0;font-size:11.5px;color:var(--muted);line-height:1.4}
 
 .palco-demo-on .palco-roteiro{display:none}
+.brand-tld{font-weight:500;opacity:.55;letter-spacing:-.01em}
+@media (max-width:1240px){.palco-demo [data-demo-ant]{right:118px}.palco-demo [data-demo-prox]{right:70px}}
