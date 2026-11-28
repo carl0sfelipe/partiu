@@ -10,10 +10,12 @@
   function num(n) { return Number(n) % 1 ? Number(n).toFixed(1).replace('.', ',') : String(n); }
 
   async function carregar(comIA) {
-    $('#ia-resumo').textContent = comIA ? 'A IA está lendo as recomendações…' : $('#ia-resumo').textContent;
+    if (comIA) $('#ia-resumo').innerHTML = '<span class="ia-lendo" role="status"><span class="ia-olho" aria-hidden="true"><i></i><i></i><i></i></span>' +
+      '<span class="ia-lendo-txt">A IA está lendo as recomendações</span>' +
+      '<span class="ia-linhas" aria-hidden="true"><i></i><i></i><i></i></span></span>';
     try {
       dados = await api(consulta('/api/planejamento-semana', { dia: dia, ia: comIA ? 'true' : 'false' }), { tempoMaximo: 90000 });
-    } catch (e) { P.toast(e.message); return; }
+    } catch (e) { P.toast(e.message); if (comIA) $('#ia-resumo').textContent = 'Não foi possível ler agora. Os números ao lado continuam valendo.'; return; }
     if (comIA) {
       $('#ia-resumo').textContent = dados.resumo;
       $('#ia-modelo').textContent = dados.modelo_resumo === dados.regras ? 'resumo por regras (' + dados.regras + ')' : 'resumo da IA · ' + dados.modelo_resumo + ' · números calculados por ' + dados.regras;

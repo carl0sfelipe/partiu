@@ -165,7 +165,9 @@
       carregarPlano(false);
     } catch (e) { P.toast(e.message); b.disabled = false; }
   });
-  carregarPlano(false).then(function () { carregarPlano(true); });   // números na hora; o resumo da IA chega depois
+  carregarPlano(false).then(function () { var r = document.querySelector('[data-plan="resumo"]'); if (!r.getAttribute('data-ia')) r.innerHTML = '<span class="ia-lendo" role="status"><span class="ia-olho" aria-hidden="true"><i></i><i></i><i></i></span>' +
+      '<span class="ia-lendo-txt">A IA está lendo as recomendações</span>' +
+      '<span class="ia-linhas" aria-hidden="true"><i></i><i></i><i></i></span></span>'; carregarPlano(true); });   // números na hora; o resumo da IA chega depois
   (async function () {
     while (!Relogio.cfg) await new Promise(function (r) { setTimeout(r, 300); });
     iniciarMapa();
