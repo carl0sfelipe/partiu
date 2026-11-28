@@ -49,6 +49,10 @@ Sua tarefa: decidir se vale perguntar algo a um passageiro sobre este evento. Re
 - Pergunte só a quem está no lugar (quem deu sinal naquele ponto).
 - Pergunta curta, em português do Rio, com 2 a 4 opções de resposta em botões.
 - Nunca peça para a pessoa se expor (ir até a água, correr atrás do ônibus).
+Sobre o GPS: os registros chegam a cada 10 a 30 segundos, então a velocidade "no cruzamento" do ponto
+é uma média entre dois registros. Uma parada de 15 a 20 segundos para embarque cabe entre eles e não
+aparece. Velocidade alta perto do ponto torna "passou direto" provável, mas não prova: para virar falha
+de atendimento, é preciso a confirmação de quem estava no ponto.
 Use as ferramentas para conferir o evento antes de decidir. Termine chamando `perguntar` ou
 `nao_perguntar`, e depois responda com uma frase dizendo o que decidiu e por quê."""
 
