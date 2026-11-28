@@ -96,6 +96,8 @@ O Caddy emite o HTTPS sozinho quando o DNS de `partiu.casa` aponta para o VPS.
 | **Triagem** (`claude-opus-5-5`, saída estruturada) | Confiança, avisar ou não, nível de comunicação e texto | Evento + respostas dos passageiros |
 | **Operador do CCO** (humano) | Aceita, rejeita ou ajusta; fica em `decisoes.csv` | Painel do CCO |
 
+Provedor de IA escolhido por variável de ambiente, sem mudar o código: com `ZAI_API_KEY`, os dois agentes usam o **GLM 5.3 Flash (Z.ai)**, pela API compatível com OpenAI e só biblioteca padrão; com `ANTHROPIC_API_KEY`, usam o Claude; `PARTIU_LLM` força um dos dois. Isso atende ao pedido de independência de fornecedor do desafio.
+
 O evento vem de um detector por regras (`regras-partiu-v1`), então a triagem já usa um modelo diferente de quem gerou o evento. Sem `ANTHROPIC_API_KEY`, os dois agentes usam uma política por regras e cada linha registra `regras-fallback` como modelo.
 
 | Endpoint | O que faz |

@@ -19,8 +19,18 @@ MODELO_TRIAGEM = os.environ.get("PARTIU_MODELO_TRIAGEM", "claude-opus-5-5")
 FALLBACK = "regras-fallback"
 
 
+def provedor():
+    """zai se houver ZAI_API_KEY, anthropic se houver chave da Anthropic, senão None (política por regras).
+    PARTIU_LLM força um dos dois."""
+    forcado = os.environ.get("PARTIU_LLM")
+    if forcado in ("zai", "anthropic"): return forcado
+    if os.environ.get("ZAI_API_KEY"): return "zai"
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"): return "anthropic"
+    return None
+
+
 def tem_llm():
-    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+    return provedor() is not None
 
 
 def _cliente():
@@ -49,6 +59,8 @@ def agente_pergunta(evento, contexto):
     Devolve {"decisao": "perguntou"|"nao_perguntou", "motivo", "modelo", "passos": [...]}."""
     if not tem_llm():
         return _pergunta_por_regras(evento, contexto)
+    if provedor() == "zai":
+        return _pergunta_zai(evento, contexto)
 
     from anthropic import beta_tool
     resultado = {"decisao": "nao_perguntou", "motivo": "o agente não concluiu", "modelo": MODELO_PERGUNTA, "passos": []}
@@ -131,6 +143,61 @@ def agente_pergunta(evento, contexto):
     return resultado
 
 
+def _pergunta_zai(evento, contexto):
+    from . import zai
+    modelo = zai.MODELO
+    resultado = {"decisao": "nao_perguntou", "motivo": "o agente não concluiu", "modelo": modelo, "passos": []}
+
+    def ver_evento():
+        resultado["passos"].append("ver_evento"); return json.dumps(evento, ensure_ascii=False)
+
+    def ver_ponto(stop_id):
+        resultado["passos"].append(f"ver_ponto({stop_id})"); return json.dumps(contexto["ponto"](stop_id), ensure_ascii=False)
+
+    def ver_veiculo(id_veiculo):
+        resultado["passos"].append(f"ver_veiculo({id_veiculo})"); return json.dumps(contexto["veiculo"](id_veiculo), ensure_ascii=False)
+
+    def ver_respostas():
+        resultado["passos"].append("ver_respostas"); return json.dumps(contexto["respostas"](evento["id_evento"]), ensure_ascii=False)
+
+    def perguntar(sessao, pergunta, opcoes):
+        if resultado["decisao"] == "perguntou": return "Já existe uma pergunta para este evento."
+        if sessao not in contexto["candidatos"]: return f"Sessão inválida. Candidatas: {contexto['candidatos']}"
+        if not isinstance(opcoes, list) or not 2 <= len(opcoes) <= 4: return "Use de 2 a 4 opções."
+        pid = contexto["cria_pergunta"](sessao, pergunta, [str(o) for o in opcoes], modelo)
+        resultado.update(decisao="perguntou", pergunta_id=pid, motivo=pergunta); resultado["passos"].append("perguntar")
+        return f"Pergunta {pid} enviada."
+
+    def nao_perguntar(motivo):
+        resultado.update(decisao="nao_perguntou", motivo=motivo); resultado["passos"].append("nao_perguntar")
+        return "Registrado."
+
+    sem = {"type": "object", "properties": {}}
+    ferramentas = {
+        "ver_evento": ("Mostra o evento candidato completo: tipo, linha, veículo, ponto, evidência do GPS e confiança.", sem, ver_evento),
+        "ver_ponto": ("Mostra quantas pessoas deram sinal no ponto e as sessões candidatas.",
+                      {"type": "object", "properties": {"stop_id": {"type": "string"}}, "required": ["stop_id"]}, ver_ponto),
+        "ver_veiculo": ("Mostra a trajetória recente do veículo e as velocidades.",
+                        {"type": "object", "properties": {"id_veiculo": {"type": "string"}}, "required": ["id_veiculo"]}, ver_veiculo),
+        "ver_respostas": ("Mostra perguntas já feitas sobre este evento e as respostas.", sem, ver_respostas),
+        "perguntar": ("Envia uma pergunta a um passageiro. Use no máximo uma vez.",
+                      {"type": "object", "properties": {"sessao": {"type": "string", "description": "uma das sessões candidatas"},
+                                                        "pergunta": {"type": "string"},
+                                                        "opcoes": {"type": "array", "items": {"type": "string"}, "description": "2 a 4 respostas"}},
+                       "required": ["sessao", "pergunta", "opcoes"]}, perguntar),
+        "nao_perguntar": ("Registra a decisão de não perguntar.",
+                          {"type": "object", "properties": {"motivo": {"type": "string"}}, "required": ["motivo"]}, nao_perguntar),
+    }
+    try:
+        resultado["resumo"] = zai.loop_ferramentas(SISTEMA_PERGUNTA, f"Novo evento candidato: {evento['id_evento']} ({evento['tipo']}). "
+                                                   f"Sessões candidatas: {contexto['candidatos']}. Decida.", ferramentas)
+    except Exception as e:
+        if resultado["decisao"] == "perguntou": return resultado
+        r = _pergunta_por_regras(evento, contexto); r["motivo"] += f" (IA indisponível: {type(e).__name__})"
+        return r
+    return resultado
+
+
 def _pergunta_por_regras(evento, contexto):
     if evento["tipo"] in ("possivel_alagamento", "parado") and contexto["candidatos"] and not contexto["respostas"](evento["id_evento"]):
         pid = contexto["cria_pergunta"](contexto["candidatos"][0], "Seu ônibus está parado ou bem devagar. O que está acontecendo?",
@@ -176,6 +243,18 @@ def agente_triagem(evento, respostas):
     """Devolve dict no formato de decisoes.csv (parte da IA)."""
     if not tem_llm():
         return _triagem_por_regras(evento, respostas)
+    if provedor() == "zai":
+        from . import zai
+        try:
+            bruto = zai.json_resposta(SISTEMA_TRIAGEM, json.dumps({"evento": evento, "respostas_de_passageiros": respostas}, ensure_ascii=False),
+                                      'confianca (número 0 a 1), recomendacao ("avisar" ou "nao_avisar"), nivel_comunicacao '
+                                      '("nenhum", "alerta_generico" ou "aviso_aos_afetados"), texto_sugerido (texto ou null), justificativa (texto)')
+            t = Triagem(**bruto).model_dump(); t["modelo_triagem"] = zai.MODELO
+            t["confianca"] = round(min(max(float(t["confianca"]), 0), 1), 2)
+            return t
+        except Exception as e:
+            t = _triagem_por_regras(evento, respostas); t["justificativa"] += f" (IA indisponível: {type(e).__name__})"
+            return t
     try:
         resp = _cliente().messages.parse(
             model=MODELO_TRIAGEM, max_tokens=2000, output_config={"effort": "low"},
