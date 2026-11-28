@@ -1,11 +1,12 @@
-/* Partiu — tela do passageiro (index.html).
- * Linha → sentido → ponto (lista ou mapa), previsão, sinal "estou esperando" e perguntas do agente.
+/* Partiu — tela de quem espera (index.html).
+ * Linha → sentido → ponto (lista ou mapa), a previsão como JANELA, sinal "tô aqui",
+ * perguntas da IA, os próximos ônibus e o recado da operação.
  * Tudo que depende do tempo manda t = instante simulado (Partiu.Relogio.t()).
  */
 (function () {
   'use strict';
   var P = window.Partiu;
-  var api = P.api, consulta = P.consulta, aCada = P.aCada, esc = P.esc, status = P.status;
+  var api = P.api, consulta = P.consulta, aCada = P.aCada, esc = P.esc, status = P.status, toast = P.toast;
   var Relogio = P.Relogio, sessao = P.sessao, horaRio = P.horaRio;
   var lerJSON = P.lerJSON, guardarJSON = P.guardarJSON, plural = P.plural;
   var $ = function (s) { return document.querySelector(s); };
@@ -15,24 +16,47 @@
   var CHAVE_SINAL = 'partiu.sinal';       // {id, servico, stop_id, stop_nome, acessibilidade, t}
   var VALIDADE_SINAL_S = 30 * 60;         // o servidor considera um sinal válido por 30 min simulados
   var MS_CICLO = 5000;
+  var MS_AVISOS = 10000;                  // recado da operação: consulta a cada 10 s
+  var ESCALA_JANELA = 20;                 // a régua da janela vai de 0 a 20 min
+  var TIPOS = { passou_direto: 'Passou direto', parado: 'Parado', buraco: 'Buraco de intervalo',
+    comboio: 'Comboio', possivel_alagamento: 'Possível alagamento' };
+  var NIVEIS = { nenhum: 'sem comunicação', alerta_generico: 'alerta genérico', aviso_aos_afetados: 'aviso aos afetados' };
+  var ICON_CHECK = '<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>';
+  var ICON_ARROW = '<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>';
 
   var el = {
-    linha: $('#linha'), sentidos: $('#sentidos'), ponto: $('#ponto'), lblPonto: $('#lbl-ponto'),
-    mapa: $('#mapa'), mapaAviso: $('#mapa-aviso'), statusLinha: status($('#status-linha')),
-    previsaoCartao: $('#previsao-cartao'), pontoNome: $('#ponto-nome'), esperando: $('#esperando'),
-    previsaoLista: $('#previsao-lista'), previsaoAtualizado: $('#previsao-atualizado'), statusPrevisao: status($('#status-previsao')),
-    sinalCartao: $('#sinal-cartao'), sinalAcao: $('#sinal-acao'), statusSinal: status($('#status-sinal')),
+    linha: $('#linha'), sentidos: $('#sentidos'), campoPonto: $('#campo-ponto'), ponto: $('#ponto'), lblPonto: $('#lbl-ponto'),
+    listaPontos: $('#lista-pontos'), mapa: $('#mapa'), mapaAviso: $('#mapa-aviso'), statusLinha: status($('#status-linha')),
+    verLinha: $('#ver-linha'), linhaCorpo: $('#linha-corpo'),
+    riderKicker: $('#rider-kicker'), riderTitle: $('#rider-title'), riderSub: $('#rider-sub'), appBody: $('#app-body'),
+    chegada: $('#chegada'), routeNum: $('#route-num'), routeDestino: $('#route-destino'),
+    arrivalKicker: $('#arrival-kicker'), arrivalBig: $('#arrival-big'), arrivalLow: $('#arrival-low'), arrivalHigh: $('#arrival-high'),
+    arrivalClosed: $('#arrival-closed'), closedTitle: $('#closed-title'), closedCopy: $('#closed-copy'), arrivalClock: $('#arrival-clock'),
+    arrivalAnnouncer: $('#arrival-announcer'), windowWrap: $('#window-wrap'), arrivalWindow: $('#arrival-window'),
+    windowBand: $('#window-band'), tickLow: $('#tick-low'), tickHigh: $('#tick-high'),
+    tickLowLabel: $('#tick-low-label'), tickHighLabel: $('#tick-high-label'), tickEndLabel: $('#tick-end-label'),
+    updatedAt: $('#updated-at'), whyToggle: $('#why-toggle'), whyPanel: $('#why-panel'), whyList: $('#why-list'),
+    verMotorista: $('#ver-motorista'), statusPrevisao: status($('#status-previsao')),
+    avisos: $('#avisos'), avisosAgenda: $('#avisos-agenda'),
+    hereCard: $('#here-card'), hereStamp: $('#here-stamp'), hereTitle: $('#here-title'),
+    riderPips: $('#rider-pips'), riderWaitingCount: $('#rider-waiting-count'), riderWaitingSub: $('#rider-waiting-sub'),
+    acessibilidade: $('#acessibilidade'), sinalAcao: $('#sinal-acao'), statusSinal: status($('#status-sinal')),
     perguntas: $('#perguntas'), statusPerguntas: status($('#status-perguntas')),
+    proximos: $('#proximos'), busList: $('#bus-list'), teaserDriver: $('#teaser-driver'),
     agenda: $('#agenda'), agendaDias: $('#agenda-dias'), agendaHora: $('#agenda-hora'), agendaLista: $('#agenda-lista'),
-    agendaProgresso: $('#agenda-progresso'), statusAgenda: status($('#status-agenda')), avisosAgenda: $('#avisos-agenda')
+    agendaProgresso: $('#agenda-progresso'), statusAgenda: status($('#status-agenda')),
+    poster: $('.poster')
   };
 
   var estado = {
     linhas: [], servico: null, linha: null, sentido: null, stopId: null,
-    prefStop: null,                 // ponto salvo, usado ao restaurar a seleção
+    prefStop: null,                  // ponto salvo, usado ao restaurar a seleção
     sinal: lerJSON(CHAVE_SINAL, null),
-    acess: null,                    // null | "rampa" | "carrinho"
-    perguntas: [], respondidas: [], // respondidas nesta visita: {id, resposta}
+    acess: null,                     // null | "rampa" | "carrinho"
+    perguntas: [], respondidas: [],  // respondidas nesta visita: {id, resposta}
+    ignoradas: [],                   // ids fechados com "agora não" nesta visita
+    recados: [],                     // /api/avisos
+    ultimaPrevisao: null,
     agenda: [], avisos: [],
     diasAgenda: {}
   };
@@ -45,7 +69,7 @@
     estado.acess = (estado.sinal && estado.sinal.acessibilidade) || null;
   }
 
-  // ---------------------------------------------------------------- mapa (Leaflet)
+  // ---------------------------------------------------------------- mapa (Leaflet) na paleta do Partiu
   var Mapa = {
     L: null, mapa: null, tracado: null, grupoPontos: null, grupoOnibus: null,
     pontos: {}, onibus: {}, pronto: false,
@@ -66,10 +90,19 @@
     },
     aviso: function (msg) { el.mapaAviso.textContent = msg; el.mapaAviso.hidden = false; },
     esconderAviso: function () { el.mapaAviso.hidden = true; },
+    // Depois de abrir a seção "ver linha" o container muda de tamanho: o Leaflet precisa saber.
+    redimensionar: function () {
+      if (!this.pronto) return;
+      var self = this;
+      requestAnimationFrame(function () {
+        self.mapa.invalidateSize();
+        if (self.tracado) self.mapa.fitBounds(self.tracado.getBounds(), { padding: [14, 14], maxZoom: 14 });
+      });
+    },
     limpar: function () {
       if (!this.pronto) return;
       this.grupoTracado.clearLayers(); this.grupoPontos.clearLayers(); this.grupoOnibus.clearLayers();
-      this.pontos = {}; this.onibus = {};
+      this.pontos = {}; this.onibus = {}; this.tracado = null;
     },
     desenharSentido: function (sentido, stopId) {
       if (!this.pronto) return;
@@ -77,26 +110,26 @@
       this.limpar();
       var latlngs = (sentido.tracado || []).map(function (p) { return [p[0], p[1]]; });
       if (latlngs.length > 1) {
-        this.tracado = L.polyline(latlngs, { color: '#0b57d0', weight: 4, opacity: 0.85 }).addTo(this.grupoTracado);
+        this.tracado = L.polyline(latlngs, { color: '#062E2B', weight: 5, opacity: 0.9 }).addTo(this.grupoTracado);
       }
       (sentido.pontos || []).forEach(function (p) {
-        var m = L.circleMarker([p.lat, p.lon], { radius: 6, color: '#ffffff', weight: 2, fillColor: '#0b57d0', fillOpacity: 0.95 })
+        var m = L.circleMarker([p.lat, p.lon], { radius: 6, color: '#FFFCF4', weight: 2, fillColor: '#062E2B', fillOpacity: 0.95 })
           .bindTooltip(esc(p.nome), { direction: 'top', offset: [0, -8] })
-          .on('click', function () { aoEscolherPonto(p.stop_id); });
+          .on('click', function () { aoEscolherPonto(p.stop_id, true); });
         m.stop_id = p.stop_id;
         m.addTo(self.grupoPontos);
         self.pontos[p.stop_id] = m;
       });
       this.destacarPonto(stopId);
-      if (this.tracado) this.mapa.fitBounds(this.tracado.getBounds(), { padding: [14, 14], maxZoom: 14 });
+      if (!el.linhaCorpo.hidden && this.tracado) this.mapa.fitBounds(this.tracado.getBounds(), { padding: [14, 14], maxZoom: 14 });
       this.esconderAviso();
     },
     destacarPonto: function (stopId) {
       var self = this;
       Object.keys(this.pontos).forEach(function (sid) {
         var m = self.pontos[sid], sel = sid === stopId;
-        m.setStyle(sel ? { radius: 11, fillColor: '#e8710a', color: '#1b1f24', weight: 3, fillOpacity: 1 }
-                       : { radius: 6, fillColor: '#0b57d0', color: '#ffffff', weight: 2, fillOpacity: 0.95 });
+        m.setStyle(sel ? { radius: 11, fillColor: '#F2674C', color: '#062E2B', weight: 3, fillOpacity: 1 }
+                       : { radius: 6, fillColor: '#062E2B', color: '#FFFCF4', weight: 2, fillOpacity: 0.95 });
         if (sel) m.bringToFront();
       });
     },
@@ -128,15 +161,15 @@
   function iconeOnibus(noTracado) {
     return Mapa.L.divIcon({
       className: 'onibus-marker',
-      html: '<div class="onibus-icone-marker' + (noTracado ? '' : ' erro') + '">🚌</div>',
-      iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14]
+      html: '<div class="onibus-pin' + (noTracado ? '' : ' fora') + '" aria-hidden="true">🚌</div>',
+      iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -16]
     });
   }
   function popupOnibus(v) {
     if (!v) return '';
     var href = '/static/motorista.html?v=' + encodeURIComponent(v.id_veiculo);
     return '<b>Ônibus ' + esc(v.id_veiculo) + '</b><br>Linha ' + esc(estado.servico || '') + ' → ' + esc(v.destino || 'sentido desconhecido') +
-      '<br><span style="color:#5b6470">posição de há ' + esc(v.idade_s) + ' s' + (v.no_tracado ? '' : ' · fora do traçado') + '</span>' +
+      '<br><span class="muted">posição de há ' + esc(v.idade_s) + ' s' + (v.no_tracado ? '' : ' · fora do traçado') + '</span>' +
       '<div class="popup-rodape"><a href="' + href + '">ver tela do motorista</a></div>';
   }
 
@@ -149,6 +182,47 @@
   function pontoAtual() {
     if (!estado.sentido || !estado.stopId) return null;
     return estado.sentido.pontos.filter(function (p) { return p.stop_id === estado.stopId; })[0] || null;
+  }
+
+  // A seção "ver linha" abre e fecha (o mapa aprende o tamanho novo ao abrir).
+  function alternarLinha(abrir) {
+    var abrirDeVez = abrir === undefined ? el.linhaCorpo.hidden : !!abrir;
+    el.linhaCorpo.hidden = !abrirDeVez;
+    $$('[data-toggle-linha]').forEach(function (b) { b.setAttribute('aria-expanded', abrirDeVez ? 'true' : 'false'); });
+    $$('[data-toggle-linha-texto]').forEach(function (s) { s.textContent = abrirDeVez ? 'fechar' : 'ver linha'; });
+    if (abrirDeVez) Mapa.redimensionar();
+  }
+  function rolarAteLinha() {
+    el.verLinha.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderTitulo() {
+    var p = pontoAtual();
+    if (estado.servico && estado.sentido) {
+      var tem = !!(estado.ultimaPrevisao && estado.ultimaPrevisao.proximos && estado.ultimaPrevisao.proximos.length);
+      el.riderKicker.textContent = 'linha ' + estado.servico + (p ? ' · hoje' : ' · escolha o ponto');
+      el.riderTitle.innerHTML = p
+        ? (tem ? 'O <span class="hl">' + esc(estado.servico) + '</span> vem aí.' : 'O <span class="hl">' + esc(estado.servico) + '</span> ainda não aparece.')
+        : 'Linha <span class="hl">' + esc(estado.servico) + '</span>.';
+      el.riderSub.hidden = false;
+      el.riderSub.innerHTML = '<span class="dest">→ ' + esc(estado.sentido.destino || 'destino desconhecido') + '</span>' +
+        (p ? '<span class="dot-sep" aria-hidden="true"></span><span>' + esc(p.nome) + '</span>' : '');
+      if (el.poster) el.poster.style.setProperty('--ghost', '"' + esc(estado.servico) + '"');
+    } else {
+      el.riderKicker.textContent = 'escolha a linha e o ponto';
+      el.riderTitle.innerHTML = 'Para onde <span class="hl">você vai?</span>';
+      el.riderSub.hidden = true;
+    }
+  }
+
+  function renderListaPontos() {
+    var pts = (estado.sentido && estado.sentido.pontos) || [];
+    el.listaPontos.innerHTML = pts.map(function (p, i) {
+      var aqui = p.stop_id === estado.stopId;
+      return '<li><button type="button" class="rota-item' + (aqui ? ' aqui' : '') + '" data-stop="' + esc(p.stop_id) + '"' +
+        (aqui ? ' aria-current="true"' : '') + '><span class="rs-n">' + (i + 1) + '</span><span class="rs-nome">' + esc(p.nome) + '</span>' +
+        (aqui ? '<span class="rs-aqui">você está aqui</span>' : '') + '</button></li>';
+    }).join('');
   }
 
   async function carregarLinhas() {
@@ -168,10 +242,14 @@
   async function aoEscolherLinha(servico, shapePreferido) {
     estado.servico = servico || null;
     estado.linha = null; estado.sentido = null;
+    estado.ultimaPrevisao = null;
     el.sentidos.innerHTML = '';
-    el.ponto.innerHTML = ''; el.ponto.hidden = true; el.lblPonto.hidden = true;
+    el.campoPonto.hidden = true;
+    el.ponto.innerHTML = '';
+    el.listaPontos.innerHTML = '';
     Mapa.limpar();
     setStop(null);
+    renderTitulo();
     if (!servico) {
       Mapa.aviso('Escolha uma linha para ver o mapa');
       persistirSelecao();
@@ -214,42 +292,54 @@
     el.ponto.innerHTML = '<option value="">Escolha o ponto…</option>' + (s.pontos || []).map(function (p, i) {
       return '<option value="' + esc(p.stop_id) + '">' + (i + 1) + '. ' + esc(p.nome) + '</option>';
     }).join('');
-    el.ponto.hidden = false; el.lblPonto.hidden = false;
+    el.campoPonto.hidden = false;
+    renderListaPontos();
     Mapa.desenharSentido(s, estado.stopId);
     if (estado.stopId && !pontoAtual()) setStop(null);
     else if (estado.stopId) el.ponto.value = estado.stopId;
     else if (estado.prefStop && s.pontos.some(function (p) { return p.stop_id === estado.prefStop; })) {
       var alvo = estado.prefStop; estado.prefStop = null; setStop(alvo);
     }
+    renderTitulo();
     persistirSelecao();
   }
 
-  function setStop(stopId) {
+  // Escolheu o ponto: mostra a janela, o sinal e fecha a seção "ver linha" para dar lugar ao app.
+  function setStop(stopId, peloUsuario) {
     estado.stopId = stopId || null;
     if (el.ponto.value !== (estado.stopId || '')) el.ponto.value = estado.stopId || '';
     Mapa.destacarPonto(estado.stopId);
+    renderListaPontos();
     var mostra = !!estado.stopId;
-    el.previsaoCartao.hidden = !mostra;
-    el.sinalCartao.hidden = !mostra;
+    el.chegada.hidden = !mostra;
+    el.hereCard.hidden = !mostra;
+    el.proximos.hidden = true;
+    el.busList.innerHTML = '';
     if (mostra) {
-      var p = pontoAtual();
-      el.pontoNome.textContent = p ? p.nome : estado.stopId;
       renderSinal();
       atualizarPrevisao();
+      atualizarRecados();
+      if (peloUsuario) {
+        alternarLinha(false);
+        el.appBody.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } else {
-      el.previsaoLista.innerHTML = ''; el.esperando.textContent = ''; el.previsaoAtualizado.textContent = '';
+      estado.ultimaPrevisao = null;
       el.sinalAcao.innerHTML = '';
+      estado.recados = [];
+      renderRecados();
     }
+    renderTitulo();
   }
 
-  function aoEscolherPonto(stopId) {
+  function aoEscolherPonto(stopId, peloUsuario) {
     if (!estado.sentido || !estado.sentido.pontos.some(function (p) { return p.stop_id === stopId; })) return;
-    setStop(stopId);
+    setStop(stopId, peloUsuario);
     persistirSelecao();
-    Mapa.irAte(stopId);
+    if (peloUsuario) Mapa.irAte(stopId);
   }
 
-  // ---------------------------------------------------------------- ônibus no mapa e previsão
+  // ---------------------------------------------------------------- ônibus no mapa e previsão (a janela)
   async function atualizarOnibus() {
     if (!estado.sentido || !estado.servico) return;
     var servico = estado.servico;
@@ -263,30 +353,90 @@
     }
   }
 
-  function faixaTexto(f) {
-    var a = Math.round(f[0]), b = Math.round(f[1]);
+  // A faixa arredondada: nunca um minuto exato (largura mínima de 1 min).
+  function faixaArredondada(p) {
+    var f = Array.isArray(p.faixa_min) && p.faixa_min.length === 2 ? p.faixa_min : [p.min, p.min];
+    var a = Math.max(0, Math.round(f[0])), b = Math.max(0, Math.round(f[1]));
+    if (b <= a) b = a + 1;
+    return [a, b];
+  }
+  function faixaTexto(a, b) {
     if (b <= 1) return 'chegando agora';
-    if (a >= b) return 'chega em ' + a + ' min';
+    if (a <= 0) return 'chega a qualquer momento';
     return 'chega em ' + a + ' a ' + b + ' min';
   }
+  function porQue(n, titulo, texto) {
+    return '<li><span class="wn" aria-hidden="true">' + n + '</span><span><b>' + titulo + '</b>' + texto + '</span></li>';
+  }
   function renderPrevisao(d) {
-    var n = d.pessoas_esperando || 0;
-    el.esperando.textContent = n === 1 ? '👤 1 pessoa esperando neste ponto' : '👤 ' + n + ' pessoas esperando neste ponto';
-    el.esperando.classList.toggle('vazio', n === 0);
+    estado.ultimaPrevisao = d;
     var prox = Array.isArray(d.proximos) ? d.proximos : [];
-    if (!prox.length) {
-      el.previsaoLista.innerHTML = '<li class="vazio">Nenhum ônibus previsto nos próximos 45 min</li>';
+    var t = Relogio.t();
+    var n = d.pessoas_esperando || 0;
+    var primeiro = prox[0];
+    el.routeNum.textContent = estado.servico || '—';
+    el.routeDestino.textContent = primeiro ? ('→ ' + (primeiro.destino || 'destino desconhecido')) : ('linha ' + (estado.servico || ''));
+
+    if (!primeiro) {
+      el.arrivalBig.hidden = true; el.windowWrap.hidden = true; el.arrivalClosed.hidden = false;
+      el.arrivalKicker.textContent = 'sem previsão agora';
+      el.arrivalClock.innerHTML = '';
+      el.verMotorista.hidden = true; el.whyToggle.hidden = true;
+      el.whyPanel.hidden = true; el.whyToggle.setAttribute('aria-expanded', 'false');
+      el.arrivalAnnouncer.textContent = 'Nenhum ônibus previsto nos próximos 45 minutos. Horário simulado.';
     } else {
-      el.previsaoLista.innerHTML = prox.map(function (p) {
-        var href = '/static/motorista.html?v=' + encodeURIComponent(p.id_veiculo);
-        return '<li><span class="onibus-emoji" aria-hidden="true">🚌</span><div class="corpo">' +
-          '<div class="chegada">' + faixaTexto(p.faixa_min || [p.min, p.min]) + '</div>' +
-          '<div><a class="onibus-id" href="' + href + '" title="ver tela do motorista">' + esc(p.id_veiculo) + '</a> <span class="destino">→ ' + esc(p.destino || '') + '</span></div>' +
-          '<div class="pos-idade">posição de há ' + esc(p.idade_posicao_s) + ' s · chegada ' + horaRio(p.chegada) + '</div>' +
-          '</div></li>';
+      var f = faixaArredondada(primeiro), a = f[0], b = f[1];
+      var h1 = horaRio(t + a * 60), h2 = horaRio(t + b * 60);
+      var href = '/static/motorista.html?v=' + encodeURIComponent(primeiro.id_veiculo);
+      el.arrivalBig.hidden = false; el.windowWrap.hidden = false; el.arrivalClosed.hidden = true;
+      el.whyToggle.hidden = false; el.verMotorista.hidden = false;
+      el.verMotorista.href = href;
+      el.arrivalKicker.textContent = a <= 0 ? 'chega a qualquer momento' : 'chega entre';
+      el.arrivalLow.textContent = a; el.arrivalHigh.textContent = b;
+      el.arrivalClock.innerHTML = 'entre <b>' + h1 + '</b> e <b>' + h2 + '</b> · ônibus <a href="' + href + '" title="ver tela do motorista">' +
+        esc(primeiro.id_veiculo) + '</a> → ' + esc(primeiro.destino || '');
+      el.arrivalAnnouncer.textContent = 'Chega entre ' + a + ' e ' + b + ' minutos, isto é, entre ' + h1 + ' e ' + h2 + '. Horário simulado.';
+
+      // Régua de 0 a 20 min (alarga só se a janela passar de 20).
+      var escala = ESCALA_JANELA;
+      if (b > escala) escala = Math.ceil(b / 10) * 10;
+      el.tickEndLabel.textContent = escala + ' min';
+      var left = Math.min(97, (a / escala) * 100);
+      var width = Math.max(5, Math.min(100 - left, ((b - a) / escala) * 100));
+      var fim = Math.min(100, left + width);
+      el.windowBand.style.left = left + '%'; el.windowBand.style.width = width + '%';
+      el.tickLow.style.left = left + '%'; el.tickHigh.style.left = fim + '%';
+      el.tickLowLabel.style.left = left + '%'; el.tickHighLabel.style.left = fim + '%';
+      el.tickLowLabel.textContent = a; el.tickHighLabel.textContent = b;
+      el.arrivalWindow.setAttribute('aria-label', 'Janela de chegada numa régua de ' + escala + ' minutos: entre ' + a + ' e ' + b + ' minutos a partir de agora.');
+
+      // "Por que essa janela?" só com dados que a resposta traz.
+      el.whyList.innerHTML =
+        porQue(1, 'Posição do GPS', 'A última posição do ônibus ' + esc(primeiro.id_veiculo) + ' no replay é de há ' + esc(primeiro.idade_posicao_s) + ' s.') +
+        porQue(2, 'Tempo do caminho', 'Somamos o tempo típico dos trechos até aqui. Quanto mais longe ele está, mais larga a faixa: hoje, de ' + a + ' a ' + b + ' min.') +
+        porQue(3, 'Gente no ponto', n === 1 ? '1 pessoa deu sinal “tô aqui” neste ponto agora.' : n + ' pessoas deram sinal “tô aqui” neste ponto agora.') +
+        porQue(4, 'Destino', 'Este ônibus segue para ' + esc(primeiro.destino || 'destino desconhecido') + '.');
+    }
+    el.updatedAt.textContent = 'atualizado ' + horaRio(Relogio.agora());
+
+    // Depois dele: os próximos, com a janela de cada um (e o relógio dela).
+    var resto = prox.slice(1);
+    el.proximos.hidden = !resto.length;
+    if (resto.length) {
+      var base = primeiro ? b - a : 0;
+      el.busList.innerHTML = resto.map(function (p) {
+        var fr = faixaArredondada(p), ra = fr[0], rb = fr[1], w = rb - ra;
+        var tag = w - base >= 4 ? 'janela larga' : (w - base >= 2 ? 'menos dados' : 'mesma certeza');
+        return '<div class="bus-row" aria-label="' + esc(faixaTexto(ra, rb)) + '">' +
+          '<span class="bus-time">' + ra + '–' + rb + '<small>min</small></span>' +
+          '<span class="bus-info"><b>' + esc(estado.servico) + '</b><a href="/static/motorista.html?v=' + encodeURIComponent(p.id_veiculo) + '" title="ver tela do motorista">' +
+          esc(p.id_veiculo) + '</a><span>→ ' + esc(p.destino || '') + ' · entre ' + horaRio(t + ra * 60) + ' e ' + horaRio(t + rb * 60) + '</span></span>' +
+          '<span class="bus-tag">' + tag + '</span></div>';
       }).join('');
     }
-    el.previsaoAtualizado.textContent = 'Atualizado às ' + horaRio(Relogio.agora(), { second: '2-digit' });
+    renderAqui(n);
+    renderTitulo();
+    el.statusPrevisao.ok();
   }
   async function atualizarPrevisao() {
     if (!estado.stopId || !estado.servico) return;
@@ -295,35 +445,86 @@
       var d = await api(consulta('/api/previsao', { servico: servico, stop_id: stopId, t: Relogio.t() }));
       if (estado.servico !== servico || estado.stopId !== stopId) return;
       renderPrevisao(d);
-      el.statusPrevisao.ok();
     } catch (e) {
       el.statusPrevisao.erro(e.message);
     }
   }
 
-  // ---------------------------------------------------------------- sinal "estou esperando"
+  // ---------------------------------------------------------------- recado da operação (/api/avisos)
+  function renderRecados() {
+    el.avisos.innerHTML = estado.recados.map(function (a) {
+      var nivel = NIVEIS[a.nivel_comunicacao] || '';
+      var tipo = TIPOS[a.tipo] || '';
+      return '<article class="notice-strip"><span class="notice-mark" aria-hidden="true">!</span>' +
+        '<span class="notice-copy"><span class="notice-label">recado da operação' + (nivel ? ' <b>' + esc(nivel) + '</b>' : '') + '</span>' +
+        '<span class="notice-text">' + esc(a.texto) + '</span>' +
+        '<span class="notice-foot">' + (tipo ? esc(tipo) + ' · ' : '') + 'aceito por um operador do CCO</span></span></article>';
+    }).join('');
+  }
+  async function atualizarRecados() {
+    if (!estado.servico) { estado.recados = []; renderRecados(); return; }
+    var servico = estado.servico;
+    try {
+      var lista = await api(consulta('/api/avisos', { servico: servico, t: Relogio.t() }));
+      if (estado.servico !== servico) return;
+      estado.recados = Array.isArray(lista) ? lista : [];
+      renderRecados();
+    } catch (e) {
+      // não é crítico: a faixa só não aparece até a próxima consulta
+      console.error('avisos:', e.message);
+    }
+  }
+
+  // ---------------------------------------------------------------- tô aqui (sinal ao motorista)
   function acessTexto(a) {
-    if (a === 'rampa') return '<div class="dica">Você pediu rampa (♿). O motorista vê isso na tela dele.</div>';
-    if (a === 'carrinho') return '<div class="dica">Você avisou que está com carrinho de bebê (👶).</div>';
+    if (a === 'rampa') return '<p class="dica">Você pediu <b>rampa (♿)</b>. O motorista vê isso na tela dele.</p>';
+    if (a === 'carrinho') return '<p class="dica">Você avisou que está com <b>carrinho de bebê (👶)</b>. O motorista vê isso na tela dele.</p>';
     return '';
+  }
+  function renderAqui(n) {
+    if (!estado.stopId) return;
+    var s = estado.sinal, meu = !!(s && s.stop_id === estado.stopId && s.servico === estado.servico);
+    var p = pontoAtual(), nomePonto = p ? p.nome : estado.stopId;
+    el.hereTitle.textContent = n > 0 ? 'Tem gente esperando. Diz que você também.' : 'Ninguém sinalizou ainda. Se você está aqui, diga.';
+    el.riderWaitingCount.textContent = n === 1 ? '1 pessoa' : n + ' pessoas';
+    el.riderWaitingSub.textContent = 'esperando em ' + nomePonto;
+    var pips = '', mostrar = Math.min(n, 6), i;
+    if (!mostrar) pips = '<span class="pip vazio">0</span>';
+    for (i = 1; i <= mostrar; i += 1) {
+      var voce = meu && i === mostrar;
+      pips += '<span class="pip' + (voce ? ' is-you' : '') + '">' + (voce ? 'v' : i) + '</span>';
+    }
+    if (n > mostrar) pips += '<span class="pip">+' + (n - mostrar) + '</span>';
+    el.riderPips.innerHTML = pips;
+    el.teaserDriver.textContent = n > 0
+      ? 'vê ' + n + ' ' + plural(n, 'pessoa', 'pessoas') + ' esperando no próximo ponto'
+      : 'vê quantas pessoas esperam no próximo ponto';
+    renderSinal();
   }
   function renderSinal() {
     if (!estado.stopId) { el.sinalAcao.innerHTML = ''; return; }
     var s = estado.sinal, aqui = s && s.stop_id === estado.stopId && s.servico === estado.servico;
-    $$('.chip[data-acess]').forEach(function (c) {
+    $$('#acessibilidade .chip').forEach(function (c) {
       var on = c.getAttribute('data-acess') === estado.acess;
       c.classList.toggle('ativo', on); c.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     if (aqui) {
-      el.sinalAcao.innerHTML = '<div class="sinal-ativo">' +
-        '<div class="mensagem">🚌 O motorista sabe que você está aqui</div>' + acessTexto(s.acessibilidade) +
-        '<button type="button" class="btn btn-perigo" data-cancelar>Cancelar</button></div>';
+      el.hereStamp.hidden = false;
+      el.sinalAcao.innerHTML = '<div class="sinal-ativo" aria-live="polite">' +
+        '<div class="mensagem"><span class="here-check">' + ICON_CHECK + '</span>O motorista sabe que você está aqui</div>' +
+        acessTexto(s.acessibilidade) +
+        '<p class="dica">A cabine vê a contagem deste ponto — nunca o seu nome.</p></div>' +
+        '<button type="button" class="undo-btn" data-cancelar>desfazer meu sinal</button>';
     } else {
+      el.hereStamp.hidden = true;
       var outro = (s && !(s.stop_id === estado.stopId && s.servico === estado.servico))
-        ? '<p class="dica">Você já deu sinal no ponto ' + esc(s.stop_nome || s.stop_id) + ' da linha ' + esc(s.servico) +
-          '. <button type="button" class="btn-link" data-cancelar>Cancelar aquele sinal</button></p>'
+        ? '<p class="sinal-outro">Você já deu sinal em ' + esc(s.stop_nome || s.stop_id) + ' (linha ' + esc(s.servico) + '). ' +
+          '<button type="button" class="undo-btn" data-cancelar style="margin-top:0;min-height:0">desfazer aquele sinal</button></p>'
         : '';
-      el.sinalAcao.innerHTML = '<button type="button" class="btn btn-primario btn-grande" data-enviar>Estou esperando</button>' + outro;
+      el.sinalAcao.innerHTML = '<button type="button" class="here-btn" data-enviar aria-pressed="false" aria-describedby="here-feedback">' +
+        '<span class="here-ico"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg></span>' +
+        '<span class="here-btn-copy"><strong>Tô aqui</strong><small>avisa o motorista. sem nome, sem exposição.</small></span></button>' +
+        '<p class="here-feedback" id="here-feedback">O motorista vê o número no painel antes de chegar.</p>' + outro;
     }
   }
   async function enviarSinal() {
@@ -341,7 +542,9 @@
                        acessibilidade: estado.acess, t: Relogio.t() };
       guardarJSON(CHAVE_SINAL, estado.sinal);
       renderSinal();
-      atualizarPrevisao();
+      await atualizarPrevisao();
+      var n = (estado.ultimaPrevisao && estado.ultimaPrevisao.pessoas_esperando) || 0;
+      toast('Pronto. O motorista vê ' + n + ' ' + plural(n, 'pessoa', 'pessoas') + ' neste ponto — nenhum dado seu.');
     } catch (e) {
       el.statusSinal.erro(e.message);
       if (btn) btn.disabled = false;
@@ -359,31 +562,44 @@
     estado.sinal = null;
     guardarJSON(CHAVE_SINAL, null);
     renderSinal();
-    atualizarPrevisao();
+    await atualizarPrevisao();
+    if (!silencioso) toast('Sinal desfeito. A cabine não vê mais a sua contagem.');
   }
 
-  // ---------------------------------------------------------------- perguntas do agente
+  // ---------------------------------------------------------------- perguntas da IA ("a IA pergunta")
   function renderPerguntas(forcar) {
     // Só mexe no DOM quando a lista mudou: evita trocar os botões debaixo do dedo.
-    var assinatura = JSON.stringify([estado.perguntas, estado.respondidas.slice(0, 3)]);
+    var assinatura = JSON.stringify([estado.perguntas, estado.respondidas.slice(0, 3), estado.ignoradas]);
     if (!forcar && assinatura === renderPerguntas.assinatura) return;
     renderPerguntas.assinatura = assinatura;
-    var abertos = estado.perguntas.map(function (p) {
-      var ops = Array.isArray(p.opcoes) ? p.opcoes : [];
-      return '<div class="pergunta-cartao" role="alertdialog" aria-label="Pergunta do agente">' +
-        '<div class="pergunta-rotulo">Pergunta do agente</div>' +
-        '<p class="pergunta-texto">' + esc(p.texto) + '</p>' +
-        '<div class="pergunta-opcoes">' + ops.map(function (o) {
-          return '<button type="button" class="btn btn-secundario" data-responder="' + esc(p.id) + '" data-texto="' + esc(o) + '">' + esc(o) + '</button>';
-        }).join('') + '</div></div>';
-    }).join('');
     var fechados = estado.respondidas.slice(0, 3).map(function (r) {
-      return '<div class="pergunta-cartao fechado">' +
-        '<div class="pergunta-rotulo">Resposta enviada</div>' +
-        '<p class="resposta-dada">Você respondeu: <b>' + esc(r.resposta) + '</b></p>' +
-        '<p class="resposta-dada"><b>Obrigado! Sua resposta ajuda o CCO.</b></p></div>';
+      return '<article class="question">' +
+        '<div class="q-thanks"><span class="thanks-check" aria-hidden="true">' + ICON_CHECK + '</span><div>' +
+        '<p class="eyebrow q-overline">anotado · obrigado</p><h2>Você viu o que o GPS não viu.</h2>' +
+        '<p class="q-thanks-copy"><b>Obrigado! Sua resposta ajuda o CCO.</b><br>Você respondeu: “' + esc(r.resposta) + '”</p>' +
+        '<div class="q-thanks-actions"><a class="text-btn" href="/static/cco.html">ver a operação decidir ' + ICON_ARROW + '</a></div>' +
+        '</div></div></article>';
     }).join('');
-    el.perguntas.innerHTML = fechados + abertos;
+    var vivos = estado.perguntas.map(function (p) { return p.id; });
+    estado.ignoradas = estado.ignoradas.filter(function (id) { return vivos.indexOf(id) >= 0; });
+    var abertos = estado.perguntas.filter(function (p) { return estado.ignoradas.indexOf(p.id) < 0; }).map(function (p) {
+      var ops = Array.isArray(p.opcoes) ? p.opcoes : [];
+      return '<article class="question" role="alertdialog" aria-label="Pergunta da IA">' +
+        '<div class="question-top"><span class="tag"><span class="q-pulse" aria-hidden="true"></span>a IA pergunta</span>' +
+        '<span class="q-time">' + horaRio(Relogio.agora()) + ' · horário simulado</span></div>' +
+        '<div class="q-body"><span class="q-mark" aria-hidden="true">?</span>' +
+        '<p class="eyebrow q-overline">só quem está no ponto viu</p>' +
+        '<h2>' + esc(p.texto) + '</h2>' +
+        '<div class="q-options" role="group" aria-label="Opções de resposta">' + ops.map(function (o, i) {
+          return '<button type="button" data-responder="' + esc(p.id) + '" data-texto="' + esc(o) + '"><span class="qnum">' + (i + 1) + '</span>' + esc(o) + '</button>';
+        }).join('') + '</div>' +
+        '<button type="button" class="q-skip" data-ignorar="' + esc(p.id) + '">agora não, valeu</button></div></article>';
+    }).join('');
+    var guardadas = estado.ignoradas.length
+      ? '<div class="q-guardada"><p>' + estado.ignoradas.length + ' ' + plural(estado.ignoradas.length, 'pergunta guardada', 'perguntas guardadas') +
+        ' · volta se fizer diferença</p><button type="button" class="text-btn" data-reabrir>responder agora ' + ICON_ARROW + '</button></div>'
+      : '';
+    el.perguntas.innerHTML = guardadas + fechados + abertos;
   }
   async function atualizarPerguntas() {
     try {
@@ -404,6 +620,7 @@
       if (estado.sinal) { estado.sinal = null; guardarJSON(CHAVE_SINAL, null); renderSinal(); }
       renderPerguntas();
       atualizarPrevisao();
+      toast('Resposta guardada. Obrigado por responder o que a IA não viu.');
     } catch (e) {
       el.statusPerguntas.erro(e.message);
     }
@@ -419,23 +636,25 @@
     });
     var itens = estado.agenda || [];
     var nomes = {};
-    (estado.linhas.length && estado.sentido ? estado.sentido.pontos : []).forEach(function (p) { nomes[p.stop_id] = p.nome; });
+    if (estado.sentido) (estado.sentido.pontos || []).forEach(function (p) { nomes[p.stop_id] = p.nome; });
     el.agendaLista.innerHTML = itens.length ? itens.map(function (a) {
-      return '<li><div class="corpo"><div class="chegada" style="font-size:15px"><b>' + esc(DIAS[a.dia] || a.dia) + '</b> · linha ' + esc(a.servico) + ' · ' + esc(a.hora) + '</div>' +
+      return '<li><div><div><b>' + esc(DIAS[a.dia] || a.dia) + '</b> · linha ' + esc(a.servico) + ' · ' + esc(a.hora) + '</div>' +
         '<div class="destino">' + esc(nomes[a.stop_id] || a.stop_id) + '</div></div>' +
         '<button type="button" class="btn btn-perigo btn-pequeno" data-apagar-agenda="' + esc(a.id) + '" aria-label="Remover">Remover</button></li>';
     }).join('') : '<li class="vazio">Nada na agenda ainda.</li>';
   }
-  function renderAvisos() {
+  function renderAvisosAgenda() {
     el.avisosAgenda.innerHTML = (estado.avisos || []).map(function (a) {
-      return '<div class="aviso"><strong>Linha ' + esc(a.servico) + ' · ' + esc(a.hora) + '</strong>' + esc(a.texto) + '</div>';
+      return '<article class="notice-strip"><span class="notice-mark agenda" aria-hidden="true">i</span>' +
+        '<span class="notice-copy"><span class="notice-label">aviso da agenda <b>' + esc(a.hora) + '</b></span>' +
+        '<span class="notice-text"><b>Linha ' + esc(a.servico) + ':</b> ' + esc(a.texto) + '</span></span></article>';
     }).join('');
   }
   function renderProgresso(p) {
     var c = p.creditos_jae || {};
     el.agendaProgresso.innerHTML = 'Nível: <b>' + esc(p.nivel) + '</b> · Sinais dados: <b>' + esc(p.sinais) + '</b> · Respostas: <b>' + esc(p.respostas) + '</b>' +
       ' · Créditos Jaé (simulado): <b>' + esc(c.confirmado || 0) + '</b> confirmado' + plural(c.confirmado || 0, '', 's') + ', <b>' + esc(c.pendente || 0) + '</b> pendente' + plural(c.pendente || 0, '', 's') +
-      (c.aviso ? ' <span style="color:var(--texto-3)">— ' + esc(c.aviso) + '</span>' : '');
+      (c.aviso ? ' — ' + esc(c.aviso) : '');
   }
   async function carregarAgenda() {
     try {
@@ -453,31 +672,46 @@
       estado.agenda = await api('/api/agenda', { metodo: 'POST', corpo: { sessao: sessao, dias: dias, servico: estado.servico, stop_id: estado.stopId, hora: el.agendaHora.value } });
       estado.diasAgenda = {};
       renderAgenda(); el.statusAgenda.ok();
-      carregarAgenda(); atualizarAvisos();
+      carregarAgenda(); atualizarAvisosAgenda();
     } catch (e) { el.statusAgenda.erro(e.message); }
   }
   async function apagarAgenda(id) {
     try {
       await api(consulta('/api/agenda/' + encodeURIComponent(id), { sessao: sessao }), { metodo: 'DELETE' });
-      carregarAgenda(); atualizarAvisos();
+      carregarAgenda(); atualizarAvisosAgenda();
     } catch (e) { el.statusAgenda.erro(e.message); }
   }
-  async function atualizarAvisos() {
-    if (!estado.agenda.length) { estado.avisos = []; renderAvisos(); return; }
+  async function atualizarAvisosAgenda() {
+    if (!estado.agenda.length) { estado.avisos = []; renderAvisosAgenda(); return; }
     try {
       estado.avisos = await api(consulta('/api/agenda/avisos', { sessao: sessao, t: Relogio.t() }));
-      renderAvisos();
-    } catch (e) { console.error('avisos:', e.message); }
+      renderAvisosAgenda();
+    } catch (e) { console.error('avisos da agenda:', e.message); }
   }
 
   // ---------------------------------------------------------------- eventos
   el.linha.addEventListener('change', function () { aoEscolherLinha(el.linha.value || null); });
-  el.ponto.addEventListener('change', function () { aoEscolherPonto(el.ponto.value); });
+  el.ponto.addEventListener('change', function () { aoEscolherPonto(el.ponto.value, true); });
   el.sentidos.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-shape]');
     if (b) aoEscolherSentido(b.getAttribute('data-shape'));
   });
-  el.sinalCartao.addEventListener('click', function (ev) {
+  el.listaPontos.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-stop]');
+    if (b) aoEscolherPonto(b.getAttribute('data-stop'), true);
+  });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-toggle-linha]');
+    if (t) { alternarLinha(); if (!el.linhaCorpo.hidden) rolarAteLinha(); return; }
+    var a = ev.target.closest('[data-abrir-linha]');
+    if (a) { alternarLinha(true); rolarAteLinha(); }
+  });
+  el.whyToggle.addEventListener('click', function () {
+    var abrir = el.whyPanel.hidden;
+    el.whyPanel.hidden = !abrir;
+    el.whyToggle.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+  });
+  el.hereCard.addEventListener('click', function (ev) {
     var chip = ev.target.closest('[data-acess]');
     if (chip) {
       var a = chip.getAttribute('data-acess');
@@ -490,9 +724,20 @@
   });
   el.perguntas.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-responder]');
-    if (!b) return;
-    b.disabled = true;
-    responder(Number(b.getAttribute('data-responder')), b.getAttribute('data-texto'));
+    if (b) {
+      b.disabled = true;
+      responder(Number(b.getAttribute('data-responder')), b.getAttribute('data-texto'));
+      return;
+    }
+    var ign = ev.target.closest('[data-ignorar]');
+    if (ign) {
+      var id = Number(ign.getAttribute('data-ignorar'));
+      if (estado.ignoradas.indexOf(id) < 0) estado.ignoradas.push(id);
+      renderPerguntas();
+      toast('Tudo bem. A pergunta fica guardada e volta se fizer diferença.');
+      return;
+    }
+    if (ev.target.closest('[data-reabrir]')) { estado.ignoradas = []; renderPerguntas(); }
   });
   el.agendaDias.addEventListener('click', function (ev) {
     var c = ev.target.closest('[data-dia]');
@@ -510,7 +755,7 @@
   var tempoMudou = null;
   Relogio.aoMudar(function () {
     clearTimeout(tempoMudou);
-    tempoMudou = setTimeout(ciclo, 300);
+    tempoMudou = setTimeout(function () { ciclo(); atualizarRecados(); }, 300);
   });
 
   // ---------------------------------------------------------------- ciclo de atualização (a cada 5 s)
@@ -518,7 +763,7 @@
     var tarefas = [atualizarPerguntas()];
     if (estado.sentido) tarefas.push(atualizarOnibus());
     if (estado.stopId) tarefas.push(atualizarPrevisao());
-    if (estado.agenda.length) tarefas.push(atualizarAvisos());
+    if (estado.agenda.length) tarefas.push(atualizarAvisosAgenda());
     await Promise.all(tarefas);
   }
 
@@ -531,7 +776,11 @@
       el.linha.innerHTML = '<option value="">Escolha a linha…</option>';
       el.statusLinha.erro(e.message);
     }
+    // Sem ponto escolhido, a seção "ver linha" fica aberta para a escolha; com ponto, fechada.
+    alternarLinha(!estado.stopId);
+    renderTitulo();
     await ciclo();
     aCada(MS_CICLO, ciclo);
+    aCada(MS_AVISOS, atualizarRecados);
   });
 })();

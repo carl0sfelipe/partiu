@@ -5,9 +5,10 @@
 (function () {
   'use strict';
   var P = window.Partiu;
-  var api = P.api, consulta = P.consulta, aCada = P.aCada, esc = P.esc, status = P.status;
+  var api = P.api, consulta = P.consulta, aCada = P.aCada, esc = P.esc, status = P.status, toast = P.toast;
   var Relogio = P.Relogio, horaRio = P.horaRio, horaIso = P.horaIso, plural = P.plural;
   var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
 
   var MS_CICLO = 10000;
   var CHAVE_OPERADOR = 'partiu.operador';
@@ -15,20 +16,35 @@
     passou_direto: 'Passou direto', parado: 'Parado', buraco: 'Buraco de intervalo',
     comboio: 'Comboio', possivel_alagamento: 'Possível alagamento'
   };
-  var NIVEIS = { nenhum: 'Nenhuma comunicação', alerta_generico: 'Alerta genérico', aviso_aos_afetados: 'Aviso aos afetados' };
-  var RECOMENDACOES = { avisar: 'Recomenda avisar', nao_avisar: 'Recomenda não avisar' };
+  var NIVEIS = { nenhum: 'sem comunicação', alerta_generico: 'alerta genérico', aviso_aos_afetados: 'aviso aos afetados' };
+  var RECOMENDACOES = { avisar: 'recomenda avisar', nao_avisar: 'recomenda não avisar' };
   var DECISOES = { aceitou: 'Aceito', rejeitou: 'Rejeitado', ajustou: 'Ajustado' };
+  // O que a triagem não viu, por tipo de alerta (texto genérico: não afirma nada sobre o evento).
+  var DUVIDAS = {
+    passou_direto: 'Ela não viu a porta. Pode ter sido lotação, falha de GPS ou uma passada de verdade. Por isso a decisão não é dela.',
+    parado: 'Ela não sabe por que o ônibus parou: ponto, trânsito, embarque ou problema mecânico. Por isso a decisão não é dela.',
+    buraco: 'Ela viu a distância entre ônibus, não a rua. Um intervalo largo pode ser acúmulo, reserva ou desvio. Por isso a decisão não é dela.',
+    comboio: 'Ela viu ônibus juntos no traçado, não o motivo. Por isso a decisão não é dela.',
+    possivel_alagamento: 'Ela viu o veículo sumir do traçado numa área de risco, não a chuva nem a rua. Por isso a decisão não é dela.'
+  };
+  var ICON_ARROW = '<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>';
 
   var el = {
-    iaSelo: $('#ia-selo'), operador: $('#operador'), filtroTipo: $('#filtro-tipo'), soPendentes: $('#so-pendentes'),
-    atualizar: $('#atualizar'), resumo: $('#resumo'), status: status($('#status-cco')), alertas: $('#alertas')
+    iaSelo: $('#ia-selo'), operador: $('#operador'), filtroTipo: $('#filtro-tipo'), atualizar: $('#atualizar'),
+    metricTotal: $('#metric-total'), metricPend: $('#metric-pend'), metricSemTri: $('#metric-semtri'),
+    revisarCount: $('#revisar-count'), decididosCount: $('#decididos-count'),
+    painelRevisar: $('#op-painel-revisar'), painelDecididos: $('#op-painel-decididos'),
+    status: status($('#status-cco')), appBody: $('#app-body'),
+    tabs: $$('[data-op-tab]')
   };
 
   var estado = {
     alertas: [], iaAtiva: null, tCarregado: null,
+    aba: 'revisar',
     ajustando: null,     // id_evento com o texto sugerido aberto para edição
     rascunho: '',        // texto do ajuste enquanto edita
-    renderPendente: false
+    renderPendente: false,
+    ocupado: false
   };
   el.operador.value = P.lerTexto(CHAVE_OPERADOR, '');
 
@@ -38,118 +54,148 @@
     if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { /* deixa como está */ } }
     return Array.isArray(v) ? v : [];
   }
+  function decidido(a) { return !!(a && a.decisao && a.decisao.decisao_humana); }
+  // Só vai ao ar o que foi aceito ou ajustado com triagem recomendando avisar (mesma regra do servidor).
+  function noAr(a) { return decidido(a) && a.decisao.decisao_humana !== 'rejeitou' && !!(a.triagem && a.triagem.recomendacao === 'avisar'); }
+  function rotulo(tipo) { return ROTULOS[tipo] || String(tipo || 'evento').replace(/_/g, ' '); }
+  function vazio(titulo, copy) {
+    return '<div class="op-empty"><b>' + esc(titulo) + '</b><p>' + esc(copy) + '</p></div>';
+  }
+  function evRow(chave, valor) {
+    return '<div class="ev-row"><span class="ev-key">' + chave + '</span><span class="ev-val">' + valor + '</span></div>';
+  }
 
-  // ---------------------------------------------------------------- cartão de um alerta
+  // ---------------------------------------------------------------- cartão de um alerta a revisar
   function cartaoAlerta(a) {
-    var e = (a && a.evento) || {}, tr = a && a.triagem, dec = a && a.decisao, id = e.id_evento || '';
+    var e = (a && a.evento) || {}, tr = a && a.triagem, id = e.id_evento || '';
     var tipo = e.tipo || 'evento';
-    var html = '<article class="alerta cartao' + (dec && dec.decisao_humana ? ' decidido' : '') + '" data-id="' + esc(id) + '">';
+    var html = '<article class="flag-card" data-id="' + esc(id) + '">';
 
-    html += '<div class="alerta__cabeca">' +
-      '<span class="rotulo-tipo rotulo-tipo--' + esc(tipo) + '">' + esc(ROTULOS[tipo] || tipo.replace(/_/g, ' ')) + '</span>' +
-      '<span class="alerta__titulo">Linha ' + esc(e.servico || '?') + (e.id_veiculo ? ' · ônibus ' + esc(e.id_veiculo) : '') + '</span>' +
-      (e.detectado_em ? '<span class="alerta__hora">às ' + esc(horaIso(e.detectado_em)) + '</span>' : '') +
-      '</div>';
+    html += '<header class="flag-head">' +
+      '<span class="ai-chip"><span class="ai-spark" aria-hidden="true">✳</span>a IA levantou · ' +
+      '<span class="rotulo-tipo rotulo-tipo--' + esc(tipo) + '">' + esc(rotulo(tipo)) + '</span></span>' +
+      '<span class="flag-time">' + esc(e.detectado_em ? horaIso(e.detectado_em) + ' · simulado' : '') + '</span></header>';
 
-    html += '<div class="alerta__meta">' +
-      '<span>detectado <b>' + esc(e.detectado_em ? horaIso(e.detectado_em) : '—') + '</b></span>' +
-      '<span>confiança do detector <b>' + pct(e.confianca) + '</b></span>' +
-      '<span>detector <b>' + esc(e.modelo_detector || '') + '</b></span>' +
-      (e.stop_id ? '<span>ponto <b>' + esc(e.stop_id) + '</b></span>' : '') +
-      (e.id_veiculo ? '<span><a href="/static/motorista.html?v=' + encodeURIComponent(e.id_veiculo) + '">ver tela do motorista</a></span>' : '') +
-      '</div>';
+    html += '<div class="flag-body">';
+    html += '<p class="flag-kicker"><span>linha <b>' + esc(e.servico || '?') + '</b></span>' +
+      (e.id_veiculo ? '<span>ônibus <a href="/static/motorista.html?v=' + encodeURIComponent(e.id_veiculo) + '" title="ver tela do motorista">' + esc(e.id_veiculo) + '</a></span>' : '') +
+      (e.stop_id ? '<span>ponto ' + esc(e.stop_id) + '</span>' : '') + '</p>';
+    html += '<h2>' + esc(rotulo(tipo)) + '</h2>';
+    html += '<p class="flag-lede">' + esc(e.descricao || '') + '</p>';
 
-    html += '<div class="alerta__corpo">';
-    html += '<p class="alerta__descricao">' + esc(e.descricao || '') + '</p>';
-    if (e.evidencia) html += '<div class="evidencia">' + esc(e.evidencia) + '</div>';
-
-    // Respostas dos passageiros (texto da pergunta → resposta dada, e o modelo que perguntou)
+    // Evidência do GPS e respostas de quem espera
     var rs = lista(a, 'respostas');
-    html += '<div class="bloco-titulo">Respostas dos passageiros</div>';
-    html += rs.length
-      ? '<ul class="respostas">' + rs.map(function (r) {
-          return '<li><div class="pergunta">' + esc(r.texto) + '</div><div class="dada">→ ' + esc(r.resposta) + '</div>' +
-                 (r.modelo ? '<div class="modelo">agente que perguntou: ' + esc(r.modelo) + '</div>' : '') + '</li>';
+    html += '<div class="evidence">';
+    html += evRow('evidência', '<b>' + esc(e.evidencia || 'sem evidência textual') + '</b>' +
+      '<small>detector ' + esc(e.modelo_detector || '') + ' · confiança ' + pct(e.confianca) + '</small>');
+    html += evRow('quem<br>espera', rs.length
+      ? '<ul>' + rs.map(function (r) {
+          return '<li>' + esc(r.texto) + '<span class="dada">→ ' + esc(r.resposta) + '</span>' +
+            (r.modelo ? '<span class="modelo">agente que perguntou: ' + esc(r.modelo) + '</span>' : '') + '</li>';
         }).join('') + '</ul>'
-      : '<p class="sem-respostas">Nenhuma resposta ainda.</p>';
+      : '<b>Nenhuma resposta ainda.</b><small>Ninguém no ponto respondeu à pergunta da IA.</small>');
+    html += '</div>';
 
     // Triagem da IA
-    html += '<div class="bloco-titulo">Triagem da IA</div>';
+    html += '<p class="eyebrow" style="margin-top:10px">triagem da IA</p>';
     if (!tr) {
       html += '<div class="triagem aguardando">aguardando triagem</div>';
+      html += '<p class="sem-respostas" style="margin-top:8px;font-size:12px;color:var(--muted)">Só é possível decidir depois da triagem.</p>';
     } else {
+      var rec = RECOMENDACOES[tr.recomendacao] || tr.recomendacao || '';
       html += '<div class="triagem"><div class="triagem__grades">' +
         '<span>confiança <b>' + pct(tr.confianca) + '</b></span>' +
-        '<span class="' + (tr.recomendacao === 'avisar' ? 'rec-avisar' : 'rec-nao') + '">' + esc(RECOMENDACOES[tr.recomendacao] || tr.recomendacao || '') + '</span>' +
-        '<span>' + esc(NIVEIS[tr.nivel_comunicacao] || tr.nivel_comunicacao || '') + '</span>' +
-        '</div>' +
-        '<div>Justificativa: ' + esc(tr.justificativa || '') + '</div>' +
-        (tr.texto_sugerido ? '<div class="texto-sugerido">' + esc(tr.texto_sugerido) + '</div>' : '') +
-        '<div class="modelo">modelo de triagem: ' + esc(tr.modelo_triagem || '') +
-        (tr.avaliado_em ? ' · avaliado às ' + esc(horaIso(tr.avaliado_em)) : '') +
-        (tr.n_respostas !== undefined ? ' · ' + tr.n_respostas + ' ' + plural(tr.n_respostas, 'resposta', 'respostas') : '') + '</div></div>';
-    }
+        '<span class="' + (tr.recomendacao === 'avisar' ? 'rec-avisar' : 'rec-nao') + '">' + esc(rec) + '</span>' +
+        '<span>' + esc(NIVEIS[tr.nivel_comunicacao] || tr.nivel_comunicacao || '') + '</span></div>' +
+        '<p class="justificativa">' + esc(tr.justificativa || '') + '</p>' +
+        '<p class="modelo">modelo de triagem: ' + esc(tr.modelo_triagem || '') +
+        (tr.n_respostas !== undefined ? ' · ' + tr.n_respostas + ' ' + plural(tr.n_respostas, 'resposta considerada', 'respostas consideradas') : '') + '</p></div>';
 
-    // Decisão humana
-    if (dec && dec.decisao_humana) {
-      html += '<div class="decisao-tomada' + (dec.decisao_humana === 'rejeitou' ? ' rejeitada' : '') + '">' +
-        '<b>' + esc(DECISOES[dec.decisao_humana] || dec.decisao_humana) + '</b> por ' + esc(dec.operador || '?') +
-        (dec.decidido_em ? ' às ' + esc(horaIso(dec.decidido_em)) : '') +
-        (dec.texto_final ? '<div class="texto-sugerido">' + esc(dec.texto_final) + '</div>' : '') +
-        '</div>';
-    } else if (tr) {
-      html += '<div class="decisao-botoes">' +
-        '<button type="button" class="btn btn-sucesso" data-decidir="aceitou" data-id="' + esc(id) + '">Aceitar</button>' +
-        '<button type="button" class="btn btn-secundario" data-decidir="rejeitou" data-id="' + esc(id) + '">Rejeitar</button>' +
-        '<button type="button" class="btn btn-secundario" data-decidir="ajustou" data-id="' + esc(id) + '">Ajustar</button>' +
-        '</div>';
+      html += '<div class="ai-doubt"><div class="doubt-head"><span aria-hidden="true">?</span><b>o que a IA não sabe</b></div><p>' +
+        esc(DUVIDAS[tipo] || DUVIDAS.parado) + '</p></div>';
+
+      // O que o público vai ler (texto sugerido; editável pelo Ajustar)
+      var sug = tr.texto_sugerido || '';
+      html += '<div class="public-preview"><div class="pp-head"><span class="eyebrow">o que o público vai ler</span><span class="pp-edit">sugerido pela IA</span></div>';
+      html += sug
+        ? '<div class="mini-public"><span class="mp-label">recado da operação <b>' + esc(NIVEIS[tr.nivel_comunicacao] || 'aviso') + '</b></span><p>' + esc(sug) + '</p></div>'
+        : '<div class="mini-public sem-texto"><p>A triagem não sugeriu texto. Dá para rejeitar ou ajustar escrevendo o aviso.</p></div>';
+      html += '<p class="pp-hint">A sugestão da IA não vai ao ar sozinha. Se aceitar, seu turno fica registrado.</p></div>';
+
       if (estado.ajustando === id) {
         html += '<div class="ajuste">' +
           '<label class="rotulo-campo" for="ajuste-' + esc(id) + '">Texto ajustado (vai como texto final)</label>' +
           '<textarea class="campo" id="ajuste-' + esc(id) + '" data-ajuste maxlength="400">' + esc(estado.rascunho) + '</textarea>' +
           '<div class="contagem" data-contagem>' + estado.rascunho.length + ' caracteres</div>' +
-          '<div class="botoes">' +
-          '<button type="button" class="btn btn-primario" data-enviar-ajuste data-id="' + esc(id) + '">Enviar ajuste</button>' +
-          '<button type="button" class="btn btn-secundario" data-cancelar-ajuste>Cancelar edição</button>' +
-          '</div></div>';
+          '<div class="botoes-inline"><button type="button" class="btn btn-primario" data-enviar-ajuste data-id="' + esc(id) + '">Enviar ajuste</button>' +
+          '<button type="button" class="btn btn-secundario" data-cancelar-ajuste>Cancelar edição</button></div></div>';
       }
-    } else {
-      html += '<p class="sem-respostas" style="margin-top:12px">Só é possível decidir depois da triagem.</p>';
+
+      html += '<div class="decision-buttons">' +
+        '<button type="button" class="decision-primary" data-decidir="aceitou" data-id="' + esc(id) + '">Aceitar' + ICON_ARROW + '</button>' +
+        '<div class="botoes-inline">' +
+        '<button type="button" class="decision-secondary" data-decidir="rejeitou" data-id="' + esc(id) + '">Rejeitar</button>' +
+        '<button type="button" class="decision-secondary" data-decidir="ajustou" data-id="' + esc(id) + '">Ajustar</button>' +
+        '</div></div>';
+      html += '<p class="flag-sign">' + esc(rec) + ' · confiança ' + pct(tr.confianca) + ' · ' + esc(tr.modelo_triagem || '') + '</p>';
     }
     html += '</div></article>';
     return html;
   }
 
-  function filtrados() {
-    var tipo = el.filtroTipo.value, soPend = el.soPendentes.checked;
-    return estado.alertas.filter(function (a) {
-      if (tipo && (!a.evento || a.evento.tipo !== tipo)) return false;
-      if (soPend && a.decisao && a.decisao.decisao_humana) return false;
-      return true;
-    });
+  // ---------------------------------------------------------------- linha de um alerta já decidido
+  function linhaDecisao(a) {
+    var e = (a && a.evento) || {}, dec = a.decisao || {}, tr = a.triagem, tipo = e.tipo || 'evento';
+    var texto = dec.texto_final || (tr && tr.texto_sugerido) || '';
+    var badge = dec.decisao_humana === 'rejeitou'
+      ? '<span class="dr-badge held">sem aviso</span>'
+      : (noAr(a) ? '<span class="dr-badge published">no ar</span>' : '<span class="dr-badge ajustou">' + esc(DECISOES[dec.decisao_humana] || '') + '</span>');
+    return '<article class="decision-row">' +
+      '<div class="dr-top"><span class="dr-time">' + esc(e.detectado_em ? horaIso(e.detectado_em) : '') + ' · simulado</span>' + badge + '</div>' +
+      '<p class="dr-title">' + esc(rotulo(tipo)) + ' · linha ' + esc(e.servico || '?') + (e.id_veiculo ? ' · ' + esc(e.id_veiculo) : '') + '</p>' +
+      '<p class="dr-copy">' + esc(e.descricao || '') + '</p>' +
+      (texto && dec.decisao_humana !== 'rejeitou' ? '<p class="dr-notice">' + esc(texto) + '</p>' : '') +
+      '<div class="dr-actions"><span class="tiny">' + esc(DECISOES[dec.decisao_humana] || dec.decisao_humana) + ' por ' + esc(dec.operador || '?') +
+      (dec.decidido_em ? ' · registrado ' + esc(horaIso(dec.decidido_em)) : '') + '</span>' +
+      (e.id_veiculo ? '<a class="text-btn" style="min-height:0" href="/static/motorista.html?v=' + encodeURIComponent(e.id_veiculo) + '">ver tela do motorista ' + ICON_ARROW + '</a>' : '') +
+      '</div></article>';
   }
 
+  // ---------------------------------------------------------------- render
   function render() {
     // Não mexe no DOM enquanto o operador está digitando num campo da lista (adianta assim que sair).
-    if (el.alertas.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') {
+    if (el.painelRevisar.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') {
       estado.renderPendente = true; return;
     }
     estado.renderPendente = false;
-    var visiveis = filtrados();
-    var y = window.scrollY;
-    el.alertas.innerHTML = visiveis.length
-      ? visiveis.map(cartaoAlerta).join('')
-      : '<div class="cartao vazio-carteira">' + (estado.alertas.length ? 'Nenhum alerta com este filtro.' : 'Nenhum alerta neste instante do replay. Avance o relógio.') + '</div>';
-    window.scrollTo(0, y);
-
+    var tipo = el.filtroTipo.value;
+    var visiveis = estado.alertas.filter(function (a) { return !tipo || (a.evento && a.evento.tipo === tipo); });
+    var pendentes = visiveis.filter(function (a) { return !decidido(a); });
+    var feitos = visiveis.filter(decidido);
     var n = estado.alertas.length;
-    var pend = estado.alertas.filter(function (a) { return !(a.decisao && a.decisao.decisao_humana); }).length;
-    var semTri = estado.alertas.filter(function (a) { return !a.triagem; }).length;
-    el.resumo.innerHTML = '<b>' + n + '</b> ' + plural(n, 'alerta', 'alertas') +
-      ' · <b>' + pend + '</b> aguardando decisão' +
-      (semTri ? ' · <b>' + semTri + '</b> aguardando triagem' : '') +
-      ' · atualizado às ' + esc(horaRio(estado.tCarregado || Relogio.agora(), { second: '2-digit' })) +
-      (visiveis.length !== n ? ' · mostrando ' + visiveis.length : '');
+
+    el.metricTotal.textContent = n;
+    el.metricPend.textContent = estado.alertas.filter(function (a) { return !decidido(a); }).length;
+    el.metricSemTri.textContent = estado.alertas.filter(function (a) { return !a.triagem; }).length;
+    el.revisarCount.textContent = pendentes.length;
+    el.decididosCount.textContent = feitos.length;
+
+    el.tabs.forEach(function (tab) {
+      var on = tab.getAttribute('data-op-tab') === estado.aba;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    el.painelRevisar.hidden = estado.aba !== 'revisar';
+    el.painelDecididos.hidden = estado.aba !== 'decididos';
+
+    var y = el.appBody.scrollTop;
+    el.painelRevisar.innerHTML = pendentes.length
+      ? pendentes.map(cartaoAlerta).join('')
+      : vazio('Nada para revisar.', n ? 'Todos os alertas deste filtro já têm decisão — veja em “decididos”.' : 'Nenhum alerta neste instante do replay. Avance o relógio (1×, 10× ou 30×) para a IA levantar sinais.');
+    el.painelDecididos.innerHTML = feitos.length
+      ? feitos.map(linhaDecisao).join('')
+      : vazio('Nenhuma decisão ainda.', 'O histórico começa quando alguém revisar o primeiro sinal.');
+    el.appBody.scrollTop = y;
   }
 
   async function carregar() {
@@ -170,15 +216,20 @@
   async function decidir(idEvento, decisao, textoFinal) {
     var operador = el.operador.value.trim();
     if (!operador) { el.status.erro('Informe o nome do operador antes de decidir.'); el.operador.focus(); return; }
+    if (estado.ocupado) return;
+    estado.ocupado = true;
     try {
       await api('/api/cco/alertas/' + encodeURIComponent(idEvento) + '/decisao', {
         metodo: 'POST',
         corpo: { decisao: decisao, operador: operador, texto_final: textoFinal || null }
       });
       estado.ajustando = null; estado.rascunho = '';
+      toast('Decisão registrada: ' + (DECISOES[decisao] || decisao).toLowerCase() + ' por ' + operador + '.');
       await carregar();
     } catch (e) {
       el.status.erro(e.message);
+    } finally {
+      estado.ocupado = false;
     }
   }
 
@@ -189,33 +240,48 @@
   // ---------------------------------------------------------------- eventos
   el.atualizar.addEventListener('click', function () { el.atualizar.disabled = true; carregar().then(function () { el.atualizar.disabled = false; }); });
   el.filtroTipo.addEventListener('change', render);
-  el.soPendentes.addEventListener('change', render);
   el.operador.addEventListener('input', function () { P.guardarTexto(CHAVE_OPERADOR, el.operador.value.trim()); });
+  el.tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      estado.aba = tab.getAttribute('data-op-tab');
+      render();
+    });
+  });
 
-  el.alertas.addEventListener('click', function (ev) {
+  el.painelRevisar.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-decidir]');
     if (b) {
       var id = b.getAttribute('data-id'), a = alertaPorId(id);
       var sug = a && a.triagem && a.triagem.texto_sugerido ? a.triagem.texto_sugerido : '';
       var d = b.getAttribute('data-decidir');
-      if (d === 'ajustou') { estado.ajustando = id; estado.rascunho = sug; render(); var ta = document.getElementById('ajuste-' + id); if (ta) ta.focus(); return; }
+      if (d === 'ajustou') {
+        estado.ajustando = id; estado.rascunho = sug; render();
+        var ta = document.getElementById('ajuste-' + id);
+        if (ta) ta.focus();
+        return;
+      }
       decidir(id, d, d === 'aceitou' ? (sug || null) : null);
       return;
     }
     b = ev.target.closest('[data-enviar-ajuste]');
-    if (b) { decidir(b.getAttribute('data-id'), 'ajustou', estado.rascunho.trim()); return; }
+    if (b) {
+      var texto = estado.rascunho.trim();
+      if (!texto) { el.status.erro('Escreva o texto do ajuste antes de enviar.'); return; }
+      decidir(b.getAttribute('data-id'), 'ajustou', texto);
+      return;
+    }
     if (ev.target.closest('[data-cancelar-ajuste]')) { estado.ajustando = null; estado.rascunho = ''; render(); }
   });
-  el.alertas.addEventListener('input', function (ev) {
+  el.painelRevisar.addEventListener('input', function (ev) {
     var ta = ev.target.closest('[data-ajuste]');
     if (!ta) return;
     estado.rascunho = ta.value;
-    var cont = el.alertas.querySelector('[data-contagem]');
+    var cont = el.painelRevisar.querySelector('[data-contagem]');
     if (cont) cont.textContent = estado.rascunho.length + ' caracteres';
   });
-  el.alertas.addEventListener('focusout', function () {
+  el.painelRevisar.addEventListener('focusout', function () {
     // saiu do campo: se uma atualização ficou pendente, aplica agora (deixa o blur terminar antes)
-    setTimeout(function () { if (estado.renderPendente && !el.alertas.contains(document.activeElement)) render(); }, 0);
+    setTimeout(function () { if (estado.renderPendente && !el.painelRevisar.contains(document.activeElement)) render(); }, 0);
   });
   Relogio.aoMudar(function () { setTimeout(carregar, 300); });
 

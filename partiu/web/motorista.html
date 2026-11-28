@@ -1,74 +1,187 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b57d0">
-  <meta name="description" content="Partiu — tela do motorista: quantas pessoas esperam em cada ponto à frente.">
-  <title>Partiu — tela do motorista</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
-  <link rel="stylesheet" href="/static/estilo.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#062E2B">
+<title>Partiu — tela do motorista</title>
+<meta name="description" content="Partiu — tela do motorista: quantas pessoas esperam em cada ponto à frente. Só o número, nunca quem. Replay de um sábado real com horário simulado.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23062E2B'/%3E%3Cpath d='M16 47C23 33 24 17 47 17' fill='none' stroke='%23DDF45B' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='47' r='6' fill='%23FFC94A'/%3E%3Ccircle cx='47' cy='17' r='6' fill='%23FFFCF4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/estilo.css">
 </head>
 <body>
-  <!-- Topo fixo: marca, selo do horário simulado e velocidade do relógio (1x / 10x / 30x). -->
-  <header class="topo">
-    <div class="topo__dentro">
-      <div class="topo__linha">
-        <a class="marca" href="/"><span class="marca__logo" aria-hidden="true">🚌</span>Partiu <small>motorista</small></a>
-        <div class="relogio-ctl" role="group" aria-label="Velocidade do relógio simulado">
-          <button type="button" class="btn-vel" data-vel="1" aria-pressed="false" title="Tempo real">1x</button>
-          <button type="button" class="btn-vel" data-vel="10" aria-pressed="false" title="Dez vezes mais rápido">10x</button>
-          <button type="button" class="btn-vel" data-vel="30" aria-pressed="false" title="Trinta vezes mais rápido">30x</button>
-          <button type="button" class="btn-reiniciar" data-reiniciar title="Voltar o relógio para o início do replay">↻ Reiniciar</button>
-        </div>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="mk" viewBox="0 0 32 32">
+    <rect width="32" height="32" rx="10" fill="currentColor"/>
+    <path d="M8.4 23.2C11.2 17.4 12.4 9 22.4 9" fill="none" stroke="#DDF45B" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="8.4" cy="23.2" r="2.7" fill="#FFC94A"/>
+    <circle cx="22.4" cy="9" r="2.7" fill="#FFFCF4"/>
+  </symbol>
+  <symbol id="i-bus" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="15" rx="3"/><path d="M4 10h16M8 21v-2.5M16 21v-2.5M8 7h.01M16 7h.01"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.3"/><circle cx="18" cy="19" r="2.3"/><path d="M6 7.5v3.2a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v0"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7.2 12.2V6.4a1.5 1.5 0 0 1 3 0v4.4m0-5.2V4.2a1.5 1.5 0 0 1 3 0v6.7m0-4.6a1.5 1.5 0 0 1 3 0v5.1m0-2.2a1.5 1.5 0 0 1 3 0v5.1c0 3.9-2.2 6.5-5.7 6.5h-1.4c-1.6 0-3.1-.8-4-2.1l-3.3-4.8a1.6 1.6 0 0 1 2.3-2.2l1.8 1.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l4.8 4.8L19.5 7"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5l5 5-5 5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 9c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 15c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="stage">
+    <!-- Pôster: só no desktop. Some no celular. -->
+    <aside class="poster" aria-label="Sobre o Partiu">
+      <div class="poster-brand">
+        <span class="brand">
+          <svg class="brand-mark" style="color:var(--ink)" aria-hidden="true"><use href="#mk"/></svg>
+          <span class="brand-word">partiu<span class="brand-dot">.</span></span>
+        </span>
+        <span class="eyebrow">protótipo · rio</span>
       </div>
-      <div class="selo" role="status" aria-live="off">Replay de sábado real · horário simulado <span data-hora>--:--</span><span class="fim-replay" data-fim hidden>· fim do replay</span></div>
-      <div class="progresso" aria-hidden="true"><div class="progresso__barra" data-progresso></div></div>
-    </div>
-  </header>
-  <p class="status-global" data-status-global hidden></p>
+      <p class="poster-kicker">mobilidade que fala como gente</p>
+      <h1 class="poster-title">Quem espera<br><em>aparece aqui.</em></h1>
+      <p class="poster-copy">Na cabine, o “tô aqui” de cada ponto vira <strong>um número</strong>. Sem nome, sem rosto, sem exposição. Só o que o motorista precisa ver antes de chegar: <strong>quantas pessoas esperam</strong> e quem precisa de rampa ou vai com carrinho.</p>
+      <nav class="chairs-list" aria-label="Ver as três cadeiras do Partiu">
+        <a class="chair-row" href="/">
+          <span class="chair-n">01</span>
+          <span class="chair-text"><b>Quem espera</b><small>vê a janela, avisa que está aqui e conta o que só ela viu.</small></span>
+          <span class="chair-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="chair-row is-active" href="/static/motorista.html" aria-current="page">
+          <span class="chair-n">02</span>
+          <span class="chair-text"><b>Quem dirige</b><small>vê quantas pessoas esperam. Só o número, sem nome.</small></span>
+          <span class="chair-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="chair-row" href="/static/cco.html">
+          <span class="chair-n">03</span>
+          <span class="chair-text"><b>Quem decide</b><small>revisa o que a IA levantou e escolhe o que o público fica sabendo.</small></span>
+          <span class="chair-arrow" aria-hidden="true">↗</span>
+        </a>
+      </nav>
+      <div class="poster-foot">
+        <span class="palette" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>replay de sábado real · horário simulado</span>
+      </div>
+    </aside>
 
-  <main>
-    <!-- Sem ?v= : campo para digitar o código do veículo. -->
-    <section class="cartao motorista-sem-v" id="busca" aria-labelledby="titulo-busca">
-      <h2 id="titulo-busca">Tela do motorista</h2>
-      <p class="dica">Digite o código do veículo (por exemplo, <b>D53606</b>) para ver quantas pessoas esperam em cada ponto à frente.</p>
-      <form id="form-veiculo" class="campo-linha">
-        <input type="text" id="veiculo" class="campo" placeholder="Código do veículo" autocomplete="off" autocapitalize="characters" inputmode="text" aria-label="Código do veículo">
-        <button type="submit" class="btn btn-primario">Abrir</button>
-      </form>
-      <p class="dica" style="margin-top:10px">Não sabe o código? Toque num ônibus no <a href="/">mapa do passageiro</a> e escolha "ver tela do motorista".</p>
-    </section>
-
-    <!-- Com ?v=ID: próximos pontos. -->
-    <section id="tela" hidden>
-      <section class="cartao" aria-labelledby="titulo-veiculo">
-        <div class="veiculo-cabeca">
-          <h1 class="veiculo-titulo" id="titulo-veiculo">Veículo <span id="veiculo-id"></span><small id="veiculo-linha"></small></h1>
-          <a class="btn btn-secundario btn-pequeno" href="/static/motorista.html">Trocar veículo</a>
+    <!-- A cabine: fundo escuro, algarismos grandes, legível de longe. -->
+    <main class="phone" aria-label="Aplicativo Partiu — quem dirige">
+      <header class="app-header">
+        <div class="topbar">
+          <a class="brand-btn" href="/" aria-label="Partiu, voltar para quem espera">
+            <span class="brand">
+              <svg class="brand-mark" style="color:var(--ink)" aria-hidden="true"><use href="#mk"/></svg>
+              <span class="brand-word">partiu<span class="brand-dot">.</span></span>
+            </span>
+          </a>
+          <div class="vel" role="group" aria-label="Velocidade do relógio simulado">
+            <button type="button" class="btn-vel" data-vel="1" aria-pressed="false" title="Tempo real">1×</button>
+            <button type="button" class="btn-vel" data-vel="10" aria-pressed="false" title="Dez vezes mais rápido">10×</button>
+            <button type="button" class="btn-vel" data-vel="30" aria-pressed="false" title="Trinta vezes mais rápido">30×</button>
+            <button type="button" class="btn-reiniciar" data-reiniciar title="Voltar o relógio para o início do replay" aria-label="Reiniciar o replay">↻</button>
+          </div>
         </div>
-        <div class="veiculo-status" id="veiculo-status"></div>
-        <p class="status" id="status-motorista" role="status"></p>
-      </section>
+        <!-- Selo do horário simulado: fixo, sempre visível. -->
+        <div class="selo" role="status" aria-label="Horário simulado">
+          <span class="selo-texto">
+            <span class="sim-dot" data-sim-dot aria-hidden="true"></span>
+            Replay de sábado real · horário simulado <b data-hora>--:--</b><span class="fim-replay" data-fim hidden> · fim do replay</span>
+          </span>
+          <div class="progresso" aria-hidden="true"><div class="progresso__barra" data-progresso></div></div>
+        </div>
+      </header>
+      <p class="status-global" data-status-global hidden></p>
 
-      <div class="cartao" id="sem-posicao" hidden>
-        <p class="atencao" style="font-size:20px">Veículo sem posição neste horário</p>
-        <p class="dica" id="sem-posicao-detalhe"></p>
+      <div class="app-body" id="app-body">
+        <section class="screen driver-screen" aria-labelledby="driver-title">
+          <div class="role-pad">
+            <div class="role-crumbs">
+              <a class="back-chip" href="/"><span aria-hidden="true">←</span> voltar a quem espera</a>
+              <span class="chair-tag">cabine · tablet</span>
+            </div>
+            <p class="eyebrow on-dark"><span class="bar" aria-hidden="true"></span><span id="cabine-kicker">cabine</span></p>
+            <h1 class="display on-dark" id="driver-title">Quem espera <span class="driver-hl">aparece aqui.</span></h1>
+            <p class="lede on-dark">Só o número. Sem nome, sem rosto, sem tempo perdido.</p>
+
+            <!-- Sem ?v= : campo para digitar o código do veículo. -->
+            <section class="busca-veiculo" id="busca" aria-labelledby="titulo-busca" hidden>
+              <h2 id="titulo-busca" class="display on-dark" style="font-size:24px">Qual ônibus é você?</h2>
+              <form id="form-veiculo" class="campo-linha">
+                <input type="text" id="veiculo" class="campo" placeholder="Código do veículo" autocomplete="off" autocapitalize="characters" inputmode="text" aria-label="Código do veículo">
+                <button type="submit" class="btn btn-primario">Abrir</button>
+              </form>
+              <p class="dica">Digite o código do veículo (por exemplo, <b>D53606</b>) para ver quantas pessoas esperam em cada ponto à frente. Não sabe o código? Toque num ônibus no <a href="/">mapa do passageiro</a> e escolha “ver tela do motorista”.</p>
+            </section>
+
+            <!-- Com ?v=ID : o próximo ponto em destaque e a lista dos próximos. -->
+            <div id="tela" hidden>
+              <article class="driver-hero" id="hero" aria-labelledby="proximo-ponto-nome">
+                <span class="driver-ghost" id="driver-ghost" aria-hidden="true"></span>
+                <div class="driver-hero-top">
+                  <span class="driver-bus"><b id="veiculo-id">—</b><span id="veiculo-linha">linha —</span></span>
+                  <span class="driver-sim">horário simulado</span>
+                </div>
+                <p class="driver-next-label">próximo ponto</p>
+                <h2 class="driver-stop-name" id="proximo-ponto-nome">—</h2>
+                <div class="driver-count-row">
+                  <strong id="driver-count">0</strong>
+                  <span id="driver-count-label">pessoas<br>esperando</span>
+                  <div class="driver-pips" id="driver-pips" aria-hidden="true"></div>
+                </div>
+                <div class="driver-acess" id="driver-acess"></div>
+                <div class="driver-signal" id="driver-signal" hidden><span class="sig-dot" aria-hidden="true"></span><span id="driver-signal-texto"></span></div>
+                <div class="driver-meta">
+                  <span><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg><b id="driver-min">—</b> até lá</span>
+                  <span>por volta de <b id="driver-hora">—</b></span>
+                  <span id="driver-tracado">no traçado</span>
+                </div>
+              </article>
+
+              <div class="driver-from-op" id="sem-posicao" hidden>
+                <p class="atencao" style="color:var(--sun)">Veículo sem posição neste horário</p>
+                <p class="dica" id="sem-posicao-detalhe" style="color:var(--teal-muted)"></p>
+              </div>
+
+              <div class="driver-next" id="proximos-pontos">
+                <div class="driver-section-head">
+                  <h2>Próximos pontos</h2>
+                  <span id="driver-total">—</span>
+                </div>
+                <div class="driver-stop-list" id="pontos"></div>
+                <p class="tiny" id="atualizado" style="color:rgba(255,252,244,.5);margin-top:8px"></p>
+              </div>
+
+              <!-- Recado aceito por um operador do CCO para esta linha. Lista vazia → não mostra nada. -->
+              <div class="driver-from-op" id="recados" hidden>
+                <div class="driver-op-head">
+                  <span class="eyebrow on-dark">da operação</span>
+                  <span class="op-air"><span class="air-dot" aria-hidden="true"></span>no ar</span>
+                </div>
+                <div id="recados-lista"></div>
+              </div>
+            </div>
+
+            <p class="status" id="status-motorista" role="status"></p>
+
+            <div class="driver-after">
+              <div class="after-head"><span class="after-num">i</span><div><b>Sem pergunta enquanto dirige.</b><p>Se a IA precisar da cabine, ela pergunta depois da viagem. A sua atenção fica na rua.</p></div></div>
+              <a class="text-btn on-dark" href="/static/cco.html">ver a mesa da operação <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+        </section>
       </div>
 
-      <section class="cartao" aria-labelledby="titulo-pontos" id="cartao-pontos" hidden>
-        <h2 id="titulo-pontos">Próximos pontos</h2>
-        <ul id="pontos" class="pontos"></ul>
-        <p class="atualizado" id="atualizado"></p>
-      </section>
-    </section>
+      <nav class="role-dock" aria-label="Trocar de cadeira">
+        <a href="/"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg>Espera</a>
+        <a class="is-active" href="/static/motorista.html" aria-current="page" data-dock-motorista><svg class="icon" aria-hidden="true"><use href="#i-bus"/></svg>Direção</a>
+        <a href="/static/cco.html"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Operação</a>
+      </nav>
+      <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    </main>
+  </div>
+</div>
 
-    <footer class="rodape">
-      <a href="/">Mapa do passageiro</a> · <a href="/static/cco.html">painel do CCO</a>
-    </footer>
-  </main>
-
-  <script src="/static/app.js"></script>
-  <script src="/static/motorista.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/motorista.js"></script>
 </body>
 </html>

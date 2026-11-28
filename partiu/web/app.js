@@ -215,6 +215,9 @@
         b.classList.toggle('ativo', ativo);
         b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
       });
+      // O ponto do selo pulsa enquanto o replay corre e para quando chega ao fim.
+      const rodando = !Relogio.encerrado();
+      document.querySelectorAll('[data-sim-dot]').forEach(function (el) { el.classList.toggle('is-playing', rodando); });
       const fim = Relogio.encerrado();
       if (fim !== jaEstavaNoFim) {
         jaEstavaNoFim = fim;
@@ -233,6 +236,18 @@
     Relogio.aoMudar(function () { pintarBotoes(); tique(); });
     setInterval(function () { tique(); pintarBotoes(); }, 500);
     pintarBotoes(); tique();
+  }
+
+  // ---------------------------------------------------------------- toast
+  // Recado curto que aparece acima do dock e some sozinho. Procura #toast na página.
+  let toastTempo = null;
+  function toast(mensagem, ms) {
+    const el = document.getElementById('toast');
+    if (!el || !mensagem) return;
+    el.textContent = mensagem;
+    el.classList.add('is-on');
+    clearTimeout(toastTempo);
+    toastTempo = setTimeout(function () { el.classList.remove('is-on'); }, ms || 3800);
   }
 
   // ---------------------------------------------------------------- boot das páginas
@@ -254,6 +269,6 @@
     api: api, consulta: consulta, aCada: aCada, esc: esc, status: status, plural: plural,
     horaRio: horaRio, horaIso: horaIso, Relogio: Relogio, sessao: sessao,
     lerTexto: lerTexto, guardarTexto: guardarTexto, lerJSON: lerJSON, guardarJSON: guardarJSON,
-    montarTopo: montarTopo, iniciarPagina: iniciarPagina
+    montarTopo: montarTopo, iniciarPagina: iniciarPagina, toast: toast
   };
 })();
