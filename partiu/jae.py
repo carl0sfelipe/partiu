@@ -114,6 +114,7 @@ def painel(t: float, servico: Optional[str] = None):
         sinais = c.execute("select count(*) from sinais where t_sim<=? and t_sim>?", (t, t - 3600)).fetchone()[0]
         conv = c.execute("select count(*) from embarques where simulado=0 and espera_s is not null and t_sim<=? and t_sim>?", (t, t - 3600)).fetchone()[0]
         refutados = c.execute("select count(*) from embarques where simulado=0 and t_sim<=?", (t,)).fetchone()[0]
+        ativos = c.execute("select count(*) from sinais where ativo=1 and t_sim<=? and t_sim>?", (t, t - S.VALIDADE_SINAL)).fetchone()[0]
     nomes = {}
     for p in pontos:
         nomes.setdefault(p["servico"], _nomes(p["servico"]))
@@ -123,7 +124,7 @@ def painel(t: float, servico: Optional[str] = None):
     return {"embarques_ultima_hora": sum(x["n"] for x in hora), "por_linha": hora, "mais_cheios": bordo,
             "pontos_mais_demandados": pontos,
             "espera_real_min": None if not esp[0] else round(esp[0] / 60, 1), "esperas_medidas": esp[1],
-            "sinais_ultima_hora": sinais, "sinais_que_embarcaram": conv, "toques_do_app": refutados,
+            "sinais_ultima_hora": sinais, "sinais_ativos": ativos, "sinais_que_embarcaram": conv, "toques_do_app": refutados,
             "capacidade_referencia": CAPACIDADE, "aviso": AVISO}
 
 

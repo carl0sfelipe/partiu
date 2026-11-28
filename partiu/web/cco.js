@@ -251,6 +251,7 @@
       var t = Relogio.t();
       var d = await api(consulta('/api/cco/alertas', { t: t, chuva_mm: P.Chuva.mm() || null }));
       estado.alertas = Array.isArray(d.alertas) ? d.alertas : [];
+      document.dispatchEvent(new CustomEvent('partiu:alertas', { detail: d }));
       estado.iaAtiva = !!d.ia_ativa;
       estado.tCarregado = t;
       el.iaSelo.hidden = estado.iaAtiva;
@@ -278,6 +279,8 @@
     } catch (e) { console.error('jaé:', e.message); }
   }
 
+  P.ccoCarregar = function () { return carregar(); };
+  P.ccoDecidir = function (a, b, c) { return decidir(a, b, c); };
   async function decidir(idEvento, decisao, textoFinal) {
     var operador = OPERADOR;
     if (estado.ocupado) return;

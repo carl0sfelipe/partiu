@@ -1206,3 +1206,51 @@ textarea.campo{resize:vertical;min-height:96px}
 @media (max-width:1240px){.palco-demo [data-demo-pausa]{right:166px}}
 .palco-demo.pausada{outline:2px solid var(--sun)}
 .palco-demo [data-demo-pausa]{background:var(--lime);color:var(--ink);border-color:var(--lime)}
+
+/* ---------- mesa de decisão do CCO ---------- */
+.mesa{margin:6px 0 14px}
+.mesa-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.kpi{padding:12px 14px;border-radius:16px;background:var(--paper);border:1px solid var(--line)}
+.kpi b{display:block;font-size:34px;line-height:1;font-weight:800;letter-spacing:-.02em}
+.kpi span{font-size:12px;color:var(--muted)}
+.kpi-alerta{background:var(--ink);border-color:var(--ink)}
+.kpi-alerta b{color:var(--lime)}
+.kpi-alerta span{color:var(--teal-muted)}
+.mesa-grade{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:12px;align-items:start}
+.mesa-mapa-wrap{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--paper)}
+.mesa-mapa{height:380px}
+.mesa-tiles{filter:saturate(.35) brightness(1.04)}
+.mesa-legenda{display:flex;flex-wrap:wrap;gap:10px;padding:7px 10px;font-size:11px;color:var(--muted)}
+.mesa-legenda i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.lg-bus{background:#0C4A41}.lg-cheio{background:#F2674C}.lg-alerta{background:#F2674C;box-shadow:0 0 0 3px rgba(242,103,76,.3)}
+.lg-relato{background:#FFC94A}.lg-risco{background:rgba(59,130,246,.4)}
+.pino{display:block;width:16px;height:16px;border-radius:50%;background:#F2674C;border:2px solid #fff;transform:translate(-50%,-50%);position:relative}
+.pino::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid currentColor;color:#F2674C;animation:pinoPulso 1.6s ease-out infinite}
+.pino.relato{background:#FFC94A}.pino.relato::after{color:#FFC94A}
+.pino.agua{background:#3B82F6}.pino.agua::after{color:#3B82F6}
+@keyframes pinoPulso{from{transform:scale(1);opacity:.9}to{transform:scale(3.2);opacity:0}}
+.mesa-fila-tit{margin:0 0 8px;font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.fila-card{padding:12px;border-radius:14px;background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--coral);margin-bottom:10px;transition:box-shadow .3s}
+.fila-card.t-relato_passageiro{border-left-color:var(--sun)}
+.fila-card.t-possivel_alagamento{border-left-color:#3B82F6}
+.fila-card.brilho{box-shadow:0 0 0 4px rgba(242,103,76,.35)}
+.fila-top{display:flex;justify-content:space-between;align-items:baseline}
+.fila-tipo{font-weight:800;font-size:15px}
+.fila-linha{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.fila-desc{margin:4px 0 8px;font-size:13px;line-height:1.35}
+.fila-conf{height:6px;border-radius:6px;background:var(--sand2);overflow:hidden}
+.fila-conf span{display:block;height:100%;background:linear-gradient(90deg,var(--sun),#00A859);transition:width .8s}
+.fila-fontes{margin:6px 0 0;font-size:11.5px;color:var(--muted)}
+.fila-fontes b{color:var(--ink)}
+.fila-rec,.fila-q{margin:6px 0 0;font-size:12.5px;line-height:1.35}
+.fila-acoes{display:flex;gap:8px;margin-top:10px}
+.fila-acoes .btn{padding:8px 12px;font-size:13px}
+.fila-vazia{padding:20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}
+.ver-tudo{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.ver-tudo > summary{cursor:pointer;font-weight:700;font-size:13px;list-style:none;padding:6px 0}
+.ver-tudo > summary small{font-weight:400;color:var(--muted)}
+/* com a mesa, o CCO deixa de ser em duas colunas de formulário */
+.monitor .role-pad{display:block!important}
+.monitor .role-pad > *{grid-column:auto!important;grid-row:auto!important}
+.operator-screen .display{font-size:30px}
+@media (max-width:760px){.mesa-grade{grid-template-columns:1fr}.mesa-mapa{height:260px}.kpi b{font-size:26px}}

@@ -318,8 +318,8 @@
         passo('Na cabine do ônibus em que ela entrou: o ponto zera e a <b>lotação estimada</b> sobe com o toque do Jaé.', 'motorista');
         await pausa(4000);
         if (!ativo(tk)) return;
-        passo('No CCO, <b>“O que o cartão diz”</b>: embarques, espera real, lotação e demanda por ponto. Sem identidade.', 'operacao');
-        rolar('operacao', '.jae-painel');
+        passo('No CCO, o mapa pinta os ônibus pela <b>lotação do Jaé</b> e o número de embarques sobe. Sem identidade.', 'operacao');
+        topo('operacao');
         await pausa(7000);
       }
     } catch (e) {
