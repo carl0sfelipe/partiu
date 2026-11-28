@@ -89,7 +89,7 @@
     html += '<div class="flag-body">';
     html += '<p class="flag-kicker"><span>linha <b>' + esc(e.servico || '?') + '</b></span>' +
       (e.id_veiculo ? '<span>ônibus <a href="/static/motorista.html?v=' + encodeURIComponent(e.id_veiculo) + '" title="ver tela do motorista">' + esc(e.id_veiculo) + '</a></span>' : '') +
-      (e.stop_id ? '<span>ponto ' + esc(e.stop_id) + '</span>' : '') + '</p>';
+      (e.stop_id ? '<span>ponto ' + esc(e.stop_nome || e.stop_id) + '</span>' : '') + '</p>';
     html += '<h2>' + esc(rotulo(tipo)) + '</h2>';
     html += '<p class="flag-lede">' + esc(e.descricao || '') + '</p>';
 

@@ -124,7 +124,7 @@
     ultimos = d.alertas || [];
     renderFila(ultimos);
     try { jaeCache = await api(consulta('/api/jae/painel', { t: Relogio.t() })); } catch (e) { /* segue */ }
-    contar(document.querySelector('[data-kpi="decidir"]'), ultimos.filter(function (a) { return !a.decisao && (a.pergunta_proposta || (a.respostas || []).length || a.evento.tipo === 'relato_passageiro' || a.evento.tipo === 'possivel_alagamento' || a.evento.tipo === 'passou_direto'); }).length);
+    if (typeof d.total_pendentes === 'number') contar(document.querySelector('[data-kpi="decidir"]'), d.total_pendentes); else contar(document.querySelector('[data-kpi="decidir"]'), ultimos.filter(function (a) { return !a.decisao && (a.pergunta_proposta || (a.respostas || []).length || a.evento.tipo === 'relato_passageiro' || a.evento.tipo === 'possivel_alagamento' || a.evento.tipo === 'passou_direto'); }).length);
     contar(document.querySelector('[data-kpi="jae"]'), jaeCache.embarques_ultima_hora || 0);
     contar(document.querySelector('[data-kpi="esperando"]'), jaeCache.sinais_ativos || 0);
     desenhar(ultimos.slice(0, 25), jaeCache).catch(function (e) { console.error(e); });

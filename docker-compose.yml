@@ -10,6 +10,19 @@ services:
     volumes:
       - ./dados:/dados:ro
       - estado:/estado
+  # ambiente de teste (dev.partiu.casa): outra cópia do código em ../partiu-dev, com banco próprio.
+  # Sobe só com: docker compose --profile dev up -d --build app-dev
+  app-dev:
+    build: ../partiu-dev
+    profiles: ["dev"]
+    restart: unless-stopped
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ZAI_API_KEY: ${ZAI_API_KEY:-}
+      PARTIU_MODELO_ZAI: ${PARTIU_MODELO_ZAI:-glm-5.3-flash}
+    volumes:
+      - ./dados:/dados:ro
+      - estado-dev:/estado
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -22,4 +35,5 @@ services:
     depends_on: [app]
 volumes:
   estado:
+  estado-dev:
   caddy:

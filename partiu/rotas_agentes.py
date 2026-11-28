@@ -158,8 +158,17 @@ def alertas(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
     if servico: evs = [e for e in evs if e["servico"] == servico]
     prioridade = {"possivel_alagamento": 0, "relato_passageiro": 0, "passou_direto": 1, "buraco": 2, "parado": 3, "comboio": 4}
     evs.sort(key=lambda e: (e["id_evento"] in dec, prioridade.get(e["tipo"], 9), e["detectado_em"]))
+    # pendentes: os 50 mais prioritários; decididos: sempre todos (a aba "decididos" nunca esvazia)
+    pend_todos = [e for e in evs if e["id_evento"] not in dec]
+    decid = [e for e in evs if e["id_evento"] in dec]
+    nomes = {}
+    for e in pend_todos[:50] + decid:
+        if e.get("stop_id") and e["servico"] in S.replay.linhas and "stop_nome" not in e:
+            if e["servico"] not in nomes:
+                nomes[e["servico"]] = {p["stop_id"]: p["nome"] for s_ in S.replay.linha(e["servico"]) for p in s_["pontos"]}
+            e["stop_nome"] = nomes[e["servico"]].get(e["stop_id"], "")
     feitas, out = 0, []
-    for e in evs[:60]:
+    for e in pend_todos[:50] + decid:
         with S.db() as c:
             tem = c.execute("select 1 from triagens where id_evento=?", (e["id_evento"],)).fetchone()
         tr = None
@@ -176,7 +185,7 @@ def alertas(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
         prop = {"texto": pend["texto"], "opcoes": json.loads(pend["opcoes"]), "destinatarios": pend["n"]} if pend else None
         out.append({"evento": e, "respostas": [x for x in respostas(e["id_evento"]) if x["resposta"]],
                     "triagem": tr, "decisao": dec.get(e["id_evento"]), "pergunta_proposta": prop})
-    return {"ia_ativa": tem_llm(), "alertas": out}
+    return {"ia_ativa": tem_llm(), "alertas": out, "total_pendentes": len(pend_todos)}
 
 
 class Decisao(BaseModel):

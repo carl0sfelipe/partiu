@@ -3,6 +3,11 @@
 	reverse_proxy app:8000
 }
 
+dev.{$DOMINIO} {
+	encode gzip
+	reverse_proxy app-dev:8000
+}
+
 # Acesso pelo IP enquanto o DNS não aponta para a VM
 :80 {
 	encode gzip
