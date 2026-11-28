@@ -34,7 +34,7 @@
     inicio_min: 18,      // minutos depois do início do replay (10:38 no Rio)
     chuva_min: 25.5,     // liga a chuva forte a partir daqui (o próximo ônibus já está em Acari)
     limite_min: 36,      // até aqui a demo espera o alerta de alagamento
-    passos: 7
+    passos: 10
   };
   var TOTAL = DEMO.passos;
   var pagina = $('.palco-pagina');
@@ -95,15 +95,7 @@
     await pausa(ms || 2500);
     el.classList.remove('demo-alvo');
   }
-  var ALVO = {
-    1: ['passageiro', '#chegada'],
-    2: ['passageiro', '#here-card'],
-    3: ['motorista', null],
-    4: ['passageiro', '#perguntas .q-card, #perguntas > *'],
-    5: ['operacao', '.op-panel:not([hidden]) > *, .op-tabs'],
-    6: ['motorista', null],
-    7: ['operacao', '.op-panel:not([hidden]) > *']
-  };
+  var ALVO = {};   // o roteiro chama rolar() em cada passo
   function legenda(n, texto, onde) {
     elN.textContent = n + '/' + TOTAL;
     elTexto.innerHTML = texto;
@@ -175,84 +167,91 @@
       if (!ativo(tk)) return;
       var nome = await pontoDaDemo();
       if (!nome) throw new Error('não achei o ponto da demo na linha ' + DEMO.servico);
-      Relogio.irPara(inicio + DEMO.inicio_min * 60, 1);
+      // ROTEIRO com horários fixos do replay (minutos depois das 10:20), em ordem cronológica:
+      //  18.0 janela → tô aqui → cabine | 22.6 o D53530 passa → IA pergunta → CCO decide
+      //  28.0 chove forte → 29.0 D53534 lento em Acari → alerta | 32.6 o D53534 chega atrasado → entra com Jaé
+      var m = function (min) { return inicio + min * 60; };
+      Relogio.irPara(m(18), 1);
       P.guardarJSON('partiu.selecao', { servico: DEMO.servico, shape_id: DEMO.shape_id, stop_id: DEMO.stop_id });
       recarregar(tela('motorista'), SRC_CABINE);
       recarregar(tela('passageiro'));
-      legenda(1, 'Linha ' + esc(DEMO.servico) + ' · ponto <b>' + esc(nome) + '</b>. A previsão é uma <b>janela</b>, não um minuto exato.', 'passageiro');
-      var pronto = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-enviar]'); }, 60000);   // até 60 s: se o CDN do Leaflet demorar, a página espera
+      legenda(1, '10:38 · linha 388, ponto <b>' + esc(nome) + '</b>. O próximo ônibus chega numa <b>janela</b>, não num minuto exato.', 'passageiro');
+      var pronto = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-enviar]'); }, 60000);
       if (!ativo(tk)) return;
       if (!pronto) throw new Error('o app de quem espera não carregou');
-      await pausa(7000);
+      rolar('passageiro', '#chegada');
+      await pausa(6000);
 
-      // 2. tô aqui (o botão é redesenhado a cada atualização: procura de novo e confere que o sinal ficou ativo)
+      // 2. tô aqui
       if (!ativo(tk)) return;
-      await mostrarToque('passageiro', '[data-enviar]', 3000);
+      legenda(2, 'Ela toca em <b>“Tô aqui”</b>. Só a contagem vai para a cabine: <b>nenhum dado pessoal</b>.', 'passageiro');
+      await mostrarToque('passageiro', '[data-enviar]', 2500);
       if (!ativo(tk)) return;
       await clicarTogAqui(tk);
-      legenda(2, '<b>“Tô aqui”</b>: a cabine recebe só a contagem do ponto. <b>Nenhum dado pessoal.</b>', 'passageiro');
+      await pausa(3000);
+
+      // 3. cabine
+      if (!ativo(tk)) return;
+      legenda(3, 'Na cabine do ônibus que vem, o ponto acende com <b>1 esperando</b>.', 'motorista');
       await pausa(7000);
 
-      // 3. acelera
+      // 4. o ônibus passa direto (22.6)
       if (!ativo(tk)) return;
-      Relogio.definirVelocidade(10);
-      legenda(3, 'Relógio a <b>10×</b>. A cabine segue o ônibus que vem até você.', 'motorista');
-
-      // 4. o ônibus passa: o app consulta a IA e a pergunta aparece
-      var pergunta = await esperar(tk, async function () {
-        var l = await api(consulta('/api/perguntas', { sessao: P.sessao, t: Relogio.t() }));
-        return Array.isArray(l) && l.length ? l : null;
-      }, 45000, 1000);
+      Relogio.irPara(m(22.6), 1);
+      legenda(4, '10:42 · o ônibus <b>passou</b>. O GPS não sabe se ele parou: a IA vai perguntar <b>só a quem esperava</b>…', 'passageiro');
+      var pergunta = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-responder]'); }, 60000, 800);
       if (!ativo(tk)) return;
-      Relogio.definirVelocidade(1);
-      if (!pergunta) {
-        // A pergunta demorou (IA lenta ou o ônibus parou de fato): segue pelo Jaé, que confirma o embarque sem perguntar.
-        legenda(4, 'O ônibus chegou. Você entra e <b>paga com Jaé</b>: o toque confirma que ele parou e tira seu sinal da cabine, <b>sem perguntar nada</b>.', 'passageiro');
-        await mostrarToque('passageiro', '[data-jae]', 3000);
+      if (pergunta) {
+        await mostrarToque('passageiro', '[data-responder][data-texto^="Passou direto"]', 2500);
         if (!ativo(tk)) return;
-        var jae = doc('passageiro') && doc('passageiro').querySelector('[data-jae]');
-        if (jae) jae.click();
-        await pausa(7000);
-        if (!ativo(tk)) return;
-        legenda(5, 'No monitor, <b>“O que o cartão diz”</b>: embarques, espera real e lotação. Um humano segue decidindo os alertas.', 'operacao');
-        await pausa(12000);
-      } else {
-      legenda(4, 'O ônibus passou. O <b>GPS não sabe</b> se parou: a IA pergunta só a quem esperava. (em 8 s a demo responde por você)', 'passageiro');
-      await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-responder]'); }, 20000);
-      await pausa(8000);
-
-      // 5. resposta → triagem → decisão humana
-      if (!ativo(tk)) return;
-      await mostrarToque('passageiro', '[data-responder][data-texto^="Passou direto"]', 2500);
-      if (!ativo(tk)) return;
-      var responder = doc('passageiro').querySelector('[data-responder][data-texto^="Passou direto"]');
-      if (responder) responder.click();
-      legenda(5, 'A resposta vai para a triagem. No monitor, um <b>humano</b> aceita, ajusta ou rejeita: só o aceito vira aviso.', 'operacao');
-      await pausa(16000);
+        var r = doc('passageiro').querySelector('[data-responder][data-texto^="Passou direto"]') || doc('passageiro').querySelector('[data-responder]');
+        if (r) r.click();
       }
 
-      // 6. chuva forte
+      // 5. CCO decide
       if (!ativo(tk)) return;
-      Relogio.definirVelocidade(10);
-      var tChuva = inicio + DEMO.chuva_min * 60;
-      await esperar(tk, function () { return Relogio.t() >= tChuva; }, 120000, 300);
-      if (!ativo(tk)) return;
-      Chuva.definir(30);
-      var veiculo = await veiculoDoAlagamento(tChuva);
-      if (!ativo(tk)) return;
-      if (veiculo) recarregar(tela('motorista'), SRC_CABINE + '&v=' + encodeURIComponent(veiculo));
-      legenda(6, 'Agora <b>chove forte</b> (cenário). As áreas de risco aparecem na rota da cabine.', 'motorista');
+      legenda(5, 'No monitor, o alerta chega com a resposta dela. A IA recomenda; <b>um humano</b> aceita, ajusta ou rejeita.', 'operacao');
+      await pausa(4000);
+      await mostrarToque('operacao', '.op-panel:not([hidden]) button', 3500);
+      await pausa(5000);
 
-      // 7. ônibus lento dentro da área de risco → alerta no detector
-      // 7. ônibus lento dentro da área de risco → alerta no detector
-      var limite = inicio + DEMO.limite_min * 60;
-      var alaga = await esperar(tk, async function () { return Relogio.t() > limite ? false : alagamentoDaLinha(); }, 120000, 700);
+      // 6. chuva forte (28.0) → D53534 lento em Acari (29.0)
       if (!ativo(tk)) return;
-      Relogio.definirVelocidade(1);
-      legenda(7, alaga
-        ? '<b>Acari</b>: ônibus mais lento que o normal dentro da área de risco. O detector levanta o alerta; no monitor, a decisão segue <b>humana</b>.'
-        : '<b>Chuva forte</b>: áreas de risco na cabine. O detector levanta “possível alagamento” quando um ônibus anda muito devagar nelas.', 'motorista');
-      await pausa(32000);
+      Relogio.irPara(m(28), 1);
+      Chuva.definir(30);
+      recarregar(tela('motorista'), SRC_CABINE + '&v=D53534');
+      legenda(6, '10:48 · <b>chuva forte</b> (cenário). A cabine do próximo ônibus mostra as áreas de risco no caminho.', 'motorista');
+      await pausa(5000);
+      if (!ativo(tk)) return;
+      Relogio.irPara(m(29.2), 1);
+      legenda(7, '10:49 · o ônibus anda devagar demais <b>dentro de Acari</b>: “possível alagamento” na cabine e no monitor.', 'motorista');
+      await pausa(9000);
+
+      // 7. o ônibus chega atrasado e ela entra com Jaé (32.6)
+      if (!ativo(tk)) return;
+      legenda(8, 'Ela segue esperando e avisa de novo: <b>“Tô aqui”</b>.', 'passageiro');
+      Chuva.definir(0);
+      var novo = doc('passageiro') && doc('passageiro').querySelector('[data-novo-sinal]');
+      if (novo) novo.click();
+      await pausa(800);
+      await mostrarToque('passageiro', '[data-enviar]', 2000);
+      if (!ativo(tk)) return;
+      await clicarTogAqui(tk);
+      Relogio.irPara(m(32.6), 1);
+      await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-jae]'); }, 15000, 500);
+      if (!ativo(tk)) return;
+      legenda(9, '10:52 · o ônibus chega e ela <b>paga com Jaé</b>: o toque prova que ele parou, mede a espera real e tira o sinal da cabine.', 'passageiro');
+      await mostrarToque('passageiro', '[data-jae]', 2500);
+      if (!ativo(tk)) return;
+      var jae = doc('passageiro').querySelector('[data-jae]');
+      if (jae) jae.click();
+      await pausa(6000);
+
+      // 8. o que o cartão diz
+      if (!ativo(tk)) return;
+      legenda(10, 'No monitor, <b>“O que o cartão diz”</b>: embarques, espera real, lotação e de onde a demanda sai. Sem identidade.', 'operacao');
+      rolar('operacao', '.jae-painel');
+      await pausa(12000);
     } catch (e) {
       if (ativo(tk)) {
         barra.hidden = true;

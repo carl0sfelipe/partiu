@@ -1107,3 +1107,5 @@ textarea.campo{resize:vertical;min-height:96px}
 .jae-barra{position:relative;width:70px;height:6px;border-radius:6px;background:var(--sand2);overflow:hidden}
 .jae-barra i{position:absolute;left:0;top:0;bottom:0;background:#00A859}
 .jae-nota{margin:10px 0 0;font-size:11.5px;color:var(--muted);line-height:1.4}
+
+.palco-demo-on .palco-roteiro{display:none}
