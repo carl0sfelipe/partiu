@@ -210,15 +210,24 @@
     if (comChuva) total += cenaAtual === 'passou' ? 1 : 2;
     function passo(texto, onde) { n += 1; demo.passo = n; elN.textContent = n + '/' + total; elTexto.innerHTML = texto; barra.hidden = false; foco(onde); }
     // A espera de verdade: o relógio corre (30×, e 10× no último minuto) e o app mostra a janela encolhendo.
-    async function aproximar(minAlvo) {
+    // A espera de verdade: o relógio corre (30×, e 10× no último minuto) e a janela encolhe. Para 15 s ANTES
+    // da chegada prevista do ônibus que ela espera: assim a janela nunca zera e "reinicia" com o ônibus seguinte.
+    // saltar=true (não parou): depois disso pula para o instante da passagem.
+    async function aproximar(minAlvo, saltar) {
       var alvo = m(minAlvo);
+      try {
+        var pr = ((await api(consulta('/api/previsao', { servico: DEMO.servico, stop_id: DEMO.stop_id, t: Relogio.t() }))).proximos || [])[0];
+        if (pr && pr.chegada - 15 < alvo) alvo = Math.max(Relogio.t() + 20, pr.chegada - 15);
+      } catch (e) { /* segue com o alvo fixo */ }
       rolar('passageiro', '#chegada');
-      Relogio.definirVelocidade(30);
-      await esperar(tk, function () { return Relogio.t() >= alvo - 70; }, 60000, 250, true);
-      if (!ativo(tk)) return;
+      if (alvo - Relogio.t() > 90) {
+        Relogio.definirVelocidade(30);
+        await esperar(tk, function () { return Relogio.t() >= alvo - 70; }, 60000, 250, true);
+        if (!ativo(tk)) return;
+      }
       Relogio.definirVelocidade(10);
       await esperar(tk, function () { return Relogio.t() >= alvo; }, 30000, 250, true);
-      Relogio.irPara(alvo, 1);
+      Relogio.irPara(saltar ? m(minAlvo) : alvo, 1);
     }
     async function alagamento() {
       if (!ativo(tk)) return;
@@ -259,7 +268,7 @@
         await pausa(4000);
         if (!ativo(tk)) return;
         passo('Ela espera. A janela encolhe enquanto o ônibus se aproxima… <b>ele vai parar?</b>', 'passageiro');
-        await aproximar(22.6);
+        await aproximar(22.6, true);
         if (!ativo(tk)) return;
         passo('10:42 · <b>não parou</b>: o ônibus passa direto pelo ponto. O GPS vê a passagem, não a porta.', 'motorista');
         await pausa(3500);
@@ -289,17 +298,17 @@
         await mostrarToque('operacao', '.decision-primary', 3500);
         if (comChuva) await alagamento();
       } else {
-        passo('10:47 · ponto <b>' + esc(nome) + '</b>. Ela toca em <b>“Tô aqui”</b> e espera o próximo ônibus.', 'passageiro');
+        passo(P.horaRio(Relogio.t()) + ' · ponto <b>' + esc(nome) + '</b>. Ela toca em <b>“Tô aqui”</b> e espera o próximo ônibus.', 'passageiro');
         await mostrarToque('passageiro', '[data-enviar]', 2500);
         if (!ativo(tk)) return;
         await clicarTogAqui(tk);
-        await pausa(2500);
+        await pausa(2000);
         passo('Ela espera. A janela encolhe enquanto o ônibus se aproxima… <b>ele vai parar?</b>', 'passageiro');
-        if (comChuva) { await aproximar(29.2); await alagamento(); passo('A chuva atrasa o ônibus. A janela dela <b>se ajusta</b>… ele vai parar?', 'passageiro'); }
+        if (comChuva) { await aproximar(29.0, true); await alagamento(); if (!ativo(tk)) return;
+          passo('O ônibus dela vem justamente <b>do trecho alagado</b>… ele vai parar?', 'passageiro'); }
+        await aproximar(40, false);
         if (!ativo(tk)) return;
-        await aproximar(32.6);
-        if (!ativo(tk)) return;
-        passo('10:52 · <b>parou!</b> Ela entra e <b>paga com Jaé</b>: o toque prova que ele parou e mede a espera real.', 'passageiro');
+        passo(P.horaRio(Relogio.t()) + ' · <b>parou!</b> Ela entra e <b>paga com Jaé</b>: o toque prova que ele parou e mede a espera real.', 'passageiro');
         await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-jae]'); }, 15000, 500);
         var vb = null;
         try { vb = ((await api(consulta('/api/previsao', { servico: DEMO.servico, stop_id: DEMO.stop_id, t: Relogio.t() }))).proximos || [])[0]; } catch (e) { /* segue */ }
