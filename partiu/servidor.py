@@ -157,7 +157,7 @@ def eventos(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
     with trava: return detecta(replay, t, sinais_ativos(t), servico, chuva_mm)
 
 
-from . import jae, rotas_agentes, planejamento  # noqa: E402,F401  (registra as rotas)
+from . import jae, rotas_agentes, planejamento, planejamento_ia  # noqa: E402,F401  (registra as rotas)
 
 
 if os.path.isdir(WEB):
