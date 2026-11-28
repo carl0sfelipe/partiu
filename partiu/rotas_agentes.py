@@ -9,7 +9,7 @@ from .agentes import agente_pergunta, agente_triagem, tem_llm
 from .detector import detecta, trajetoria
 from .gtfs import iso
 
-TIPOS_CCO = ("passou_direto", "parado", "buraco", "comboio")
+TIPOS_CCO = ("passou_direto", "possivel_alagamento", "parado", "buraco", "comboio")
 MAX_TRIAGENS_POR_CHAMADA = 6
 
 
@@ -22,6 +22,7 @@ def cria_tabelas():
             opcoes text, modelo text, criado_em real, resposta text, respondido_em real);
         create table if not exists triagens (id_evento text primary key, avaliado_em text, modelo_triagem text, confianca real,
             recomendacao text, nivel_comunicacao text, texto_sugerido text, justificativa text, n_respostas integer);
+        create table if not exists embarques (id integer primary key autoincrement, sessao text, id_veiculo text, servico text, t_sim real);
         create table if not exists decisoes (id_evento text primary key, decisao_humana text, operador text, decidido_em text, texto_final text);
         """)
 
@@ -73,7 +74,7 @@ def roda_agente(e, t, sessoes):
 
 
 @S.app.get("/api/perguntas")
-def perguntas(sessao: str, t: float):
+def perguntas(sessao: str, t: float, chuva_mm: float = 0.0):
     """O app do passageiro chama isto de tempos em tempos. Se o ônibus passou pelo ponto onde a pessoa
     deu sinal, o agente decide se pergunta algo. Devolve as perguntas pendentes dessa sessão."""
     S.janela(t)
@@ -89,6 +90,17 @@ def perguntas(sessao: str, t: float):
                 outros = [r[0] for r in c.execute("select distinct sessao from sinais where stop_id=? and servico=? and ativo=1 and t_sim<=? and t_sim>?",
                                                   (stop_id, servico, t, t - S.VALIDADE_SINAL))]
             roda_agente(e, t, outros)
+    # a bordo (Jaé simulado): ônibus parado ou possível alagamento com este passageiro dentro
+    with S.db() as c:
+        bordo = [tuple(r) for r in c.execute("select id_veiculo, servico from embarques where sessao=? and t_sim<=? and t_sim>?", (sessao, t, t - 3600))]
+    for v, servico in bordo:
+        with S.trava: evs = detecta(S.replay, t, [], servico, chuva_mm)
+        for e in evs:
+            if e["id_veiculo"] != v or e["tipo"] not in ("possivel_alagamento", "parado"): continue
+            guarda_evento(e, t)
+            with S.db() as c:
+                abordo = [r[0] for r in c.execute("select distinct sessao from embarques where id_veiculo=? and t_sim<=? and t_sim>?", (v, t, t - 3600))]
+            roda_agente(e, t, abordo)
     with S.db() as c:
         return [dict(r, opcoes=json.loads(r["opcoes"])) for r in
                 c.execute("select id, id_evento, texto, opcoes, modelo from perguntas where sessao=? and resposta is null", (sessao,))]
@@ -126,17 +138,17 @@ def triagem(e):
 
 
 @S.app.get("/api/cco/alertas")
-def alertas(t: float, servico: Optional[str] = None):
+def alertas(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
     """Painel do CCO: eventos no instante t (e os já guardados), com triagem da IA e decisão humana."""
     S.janela(t)
-    with S.trava: novos = detecta(S.replay, t, S.sinais_ativos(t), servico)
+    with S.trava: novos = detecta(S.replay, t, S.sinais_ativos(t), servico, chuva_mm)
     for e in novos:
         if e["tipo"] in TIPOS_CCO: guarda_evento(e, t)
     with S.db() as c:
         evs = [json.loads(r[0]) for r in c.execute("select dados from eventos where t_sim<=? order by t_sim desc", (t,))]
         dec = {r["id_evento"]: dict(r) for r in c.execute("select * from decisoes")}
     if servico: evs = [e for e in evs if e["servico"] == servico]
-    prioridade = {"passou_direto": 0, "buraco": 1, "parado": 2, "comboio": 3}
+    prioridade = {"possivel_alagamento": 0, "passou_direto": 1, "buraco": 2, "parado": 3, "comboio": 4}
     evs.sort(key=lambda e: (e["id_evento"] in dec, prioridade.get(e["tipo"], 9), e["detectado_em"]))
     feitas, out = 0, []
     for e in evs[:60]:
@@ -189,3 +201,31 @@ def eventos_csv():
     f = io.StringIO(); w = csv.DictWriter(f, CAMPOS, extrasaction="ignore"); w.writeheader()
     for e in evs: w.writerow(e)
     return f.getvalue()
+
+
+class Embarque(BaseModel):
+    sessao: str
+    id_veiculo: str
+    t: float
+
+
+@S.app.post("/api/embarques")
+def embarca(b: Embarque):
+    """Jaé SIMULADO: o passageiro 'valida o cartão' num ônibus. Prova de presença para o agente perguntar
+    a quem está a bordo. A integração real com o Jaé é proposta, não existe hoje."""
+    S.janela(b.t)
+    ant = S.replay.disponiveis(b.id_veiculo, b.t) if b.id_veiculo in S.replay.gps else []
+    if not ant: raise HTTPException(404, "veículo sem posição nesse instante")
+    with S.db() as c:
+        c.execute("insert into embarques (sessao, id_veiculo, servico, t_sim) values (?,?,?,?)", (b.sessao, b.id_veiculo, ant[-1][4], b.t))
+        c.execute("update sinais set ativo=0 where sessao=? and ativo=1", (b.sessao,))
+    return {"ok": True, "simulado": True}
+
+
+@S.app.get("/api/chuva")
+def chuva_info():
+    """Áreas de risco (com fonte) e a previsão REAL de chuva de hoje. O replay usa um cenário simulado (chuva_mm)."""
+    from .chuva import AREAS, previsao_real
+    return {"areas": AREAS, "previsao_real_hoje": previsao_real(),
+            "cenarios": {"sem chuva": 0, "fraca": 2, "moderada": 10, "forte": 30},
+            "aviso": "O sábado do replay foi seco; a chuva na demo é um cenário simulado passado em chuva_mm."}

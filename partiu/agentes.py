@@ -132,6 +132,10 @@ def agente_pergunta(evento, contexto):
 
 
 def _pergunta_por_regras(evento, contexto):
+    if evento["tipo"] in ("possivel_alagamento", "parado") and contexto["candidatos"] and not contexto["respostas"](evento["id_evento"]):
+        pid = contexto["cria_pergunta"](contexto["candidatos"][0], "Seu ônibus está parado ou bem devagar. O que está acontecendo?",
+                                        ["Alagamento", "Trânsito", "Acidente", "Não sei"], FALLBACK)
+        return {"decisao": "perguntou", "pergunta_id": pid, "motivo": "ônibus lento com passageiro a bordo", "modelo": FALLBACK, "passos": []}
     if evento["tipo"] != "passou_direto" or not contexto["candidatos"]:
         return {"decisao": "nao_perguntou", "motivo": "sem passageiro no local", "modelo": FALLBACK, "passos": []}
     if contexto["respostas"](evento["id_evento"]):
@@ -163,6 +167,7 @@ Avalie:
 - texto_sugerido: até 160 caracteres, português claro, sem jargão, ou null se não avisar;
 - justificativa: uma ou duas frases citando a evidência.
 Resposta de passageiro presente no local pesa mais que a regra. "Não vi" não confirma nada.
+"possivel_alagamento" só vira aviso público com confirmação de passageiro a bordo; diga "possível", nunca afirme.
 Comboio sozinho raramente muda a espera do passageiro; buraco de intervalo muda.
 "Passou direto" confirmado por passageiro é falha de atendimento: avise o CCO, não o público."""
 
@@ -197,6 +202,16 @@ def _triagem_por_regras(evento, respostas):
         return dict(confianca=conf, recomendacao="nao_avisar", nivel_comunicacao="nenhum", texto_sugerido=None,
                     justificativa=("Passageiro confirmou que o ônibus passou direto: falha para o CCO tratar com a operadora."
                                    if confirmou else "Sem confirmação do passageiro."), modelo_triagem=FALLBACK)
+    if tipo == "possivel_alagamento":
+        alag = sum(r.get("resposta") == "Alagamento" for r in respostas)
+        outro = sum(r.get("resposta") in ("Trânsito", "Acidente") for r in respostas)
+        if alag and alag >= outro:
+            return dict(confianca=min(0.5 + 0.2 * alag, 0.95), recomendacao="avisar", nivel_comunicacao="aviso_aos_afetados",
+                        texto_sugerido=f"Possível alagamento na região, relatado por passageiros. Linha {evento['servico']} com atraso. Se puder, use outra linha.",
+                        justificativa=f"{alag} passageiro(s) a bordo confirmaram alagamento; GPS mostra o ônibus muito mais lento que o normal em área de risco.",
+                        modelo_triagem=FALLBACK)
+        return dict(confianca=0.2 if outro else conf, recomendacao="nao_avisar", nivel_comunicacao="nenhum", texto_sugerido=None,
+                    justificativa="Lentidão em área de risco com chuva, ainda sem confirmação de alagamento por passageiro.", modelo_triagem=FALLBACK)
     if tipo == "buraco":
         return dict(confianca=conf, recomendacao="avisar", nivel_comunicacao="alerta_generico",
                     texto_sugerido=f"Linha {evento['servico']} com intervalo acima do normal. Confira a previsão no app antes de sair.",

@@ -148,13 +148,13 @@ def sinais_ativos(t):
 
 
 @app.get("/api/eventos")
-def eventos(t: float, servico: Optional[str] = None):
+def eventos(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
     """Eventos candidatos no instante t, com evidência e confiança (detector por regras)."""
     janela(t)
-    with trava: return detecta(replay, t, sinais_ativos(t), servico)
+    with trava: return detecta(replay, t, sinais_ativos(t), servico, chuva_mm)
 
 
-from . import rotas_agentes  # noqa: E402,F401  (registra as rotas dos agentes)
+from . import rotas_agentes, planejamento  # noqa: E402,F401  (registra as rotas)
 
 
 if os.path.isdir(WEB):

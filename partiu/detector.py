@@ -46,8 +46,10 @@ def passagem(traj, d_ponto):
     return None
 
 
-def detecta(rp, T, sinais, servico=None):
-    """sinais: [(id, servico, stop_id, t_sim)] ativos. Devolve lista de eventos (dicts)."""
+def detecta(rp, T, sinais, servico=None, chuva_mm=0.0):
+    """sinais: [(id, servico, stop_id, t_sim)] ativos. chuva_mm: chuva (mm/h) do cenário, 0 = seco.
+    Devolve lista de eventos (dicts)."""
+    from .chuva import area_de, nivel
     ev = []
     linhas = [servico] if servico else sorted(rp.linhas)
     for lin in linhas:
@@ -57,6 +59,21 @@ def detecta(rp, T, sinais, servico=None):
             if not ant or T - ant[-1][0] > 300 or ant[-1][4] != lin: continue
             s, traj = trajetoria(rp, v, T)
             if s and traj: ativos.append((v, s, traj[-1][1], traj))
+            # possível alagamento: com chuva, ônibus muito mais lento que o normal dentro de área de risco
+            area = area_de(ant[-1][1], ant[-1][2]) if chuva_mm > 0 else None
+            if area and s and len(traj) >= 2 and 400 < traj[-1][1] < rp.gtfs.shapes[s][2][-1] - 400:   # fora dos pontos finais
+                t1, d1 = traj[-1]
+                antes = [x for x in traj if t1 - 420 <= x[0] <= t1 - 180]
+                if antes:
+                    t0, d0 = antes[0]; tip = rp.trechos.tempo(s, d0, d1)
+                    real = t1 - t0
+                    if real > 180 and real > 1.8 * max(tip, 30):
+                        conf = round(min(0.2 + 0.1 * min(chuva_mm / 10, 3), 0.5), 2)
+                        ev.append(dict(id_evento=_id("alaga", v, area["nome"]), detectado_em=iso(T), tipo="possivel_alagamento",
+                                       servico=lin, id_veiculo=v, stop_id="",
+                                       descricao=f"{v} na área de risco {area['nome']} com chuva {nivel(chuva_mm)} ({chuva_mm:.0f} mm/h, cenário): levou {real / 60:.0f} min num trecho que costuma levar {max(tip, 30) / 60:.1f} min.",
+                                       evidencia=f"GPS de {v}: {d0:.0f} m às {iso(t0)[11:19]}Z e {d1:.0f} m às {iso(t1)[11:19]}Z; área de risco: {area['fonte']}",
+                                       confianca=conf, modelo_detector=MODELO))
 
         # passou direto
         for sid_, slin, stop_id, t_sim in sinais:
