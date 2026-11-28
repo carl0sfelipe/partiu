@@ -60,11 +60,18 @@ ok("cabine tem lotação Jaé", "a_bordo_estimado" in cab, list(cab)[:6])
 
 # ---------------------------------------------------------------- 3. passou direto → pergunta → CCO → aviso
 print("\n3. Passou direto → IA pergunta → CCO → aviso público")
-perg, t = [], T
-while t < T + 15 * 60 and not perg:
-    t += 20; perg = get(f"/api/perguntas?sessao={sess}&t={t}")
-    if isinstance(perg, dict): perg = []
-ok("IA perguntou depois que o ônibus passou", bool(perg), f"nada até {hm(t)}")
+# o ônibus passa: o detector levanta "passou direto" e a pergunta fica PROPOSTA até o operador aprovar
+perg, prop, t = [], None, T
+while t < T + 15 * 60 and not prop:
+    t += 20; get(f"/api/perguntas?sessao={sess}&t={t}")
+    al = get(f"/api/cco/alertas?t={t}").get("alertas", [])
+    prop = next((a for a in al if a.get("pergunta_proposta") and a["evento"]["tipo"] == "passou_direto" and a["evento"]["stop_id"] == "zxpw"), None)
+ok("CCO recebeu a pergunta proposta pela IA", bool(prop), f"nada até {hm(t)}")
+ok("sem aprovação, a pergunta não chega ao passageiro", not get(f"/api/perguntas?sessao={sess}&t={t}"), "chegou sem aprovação")
+if prop:
+    ok("operador aprova a pergunta", post(f"/api/cco/alertas/{prop['evento']['id_evento']}/perguntar", {}).get("ok"))
+    perg = get(f"/api/perguntas?sessao={sess}&t={t+5}")
+ok("depois de aprovada, a pergunta chega ao passageiro", bool(perg), perg)
 if perg:
     print(f"     {hm(t)} pergunta: {perg[0]['texto'][:90]} {perg[0]['opcoes']}")
     op = next((o for o in perg[0]["opcoes"] if o.lower().startswith("passou")), perg[0]["opcoes"][0])
