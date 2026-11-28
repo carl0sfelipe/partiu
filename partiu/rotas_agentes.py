@@ -86,10 +86,7 @@ def perguntas(sessao: str, t: float, chuva_mm: float = 0.0):
         for e in evs:
             if e["tipo"] != "passou_direto": continue
             guarda_evento(e, t)
-            with S.db() as c:
-                outros = [r[0] for r in c.execute("select distinct sessao from sinais where stop_id=? and servico=? and ativo=1 and t_sim<=? and t_sim>?",
-                                                  (stop_id, servico, t, t - S.VALIDADE_SINAL))]
-            roda_agente(e, t, outros)
+            roda_agente(e, t, [sessao])     # o evento nasceu do sinal desta pessoa: só ela pode confirmar
     # a bordo (Jaé simulado): ônibus parado ou possível alagamento com este passageiro dentro
     with S.db() as c:
         bordo = [tuple(r) for r in c.execute("select id_veiculo, servico from embarques where sessao=? and t_sim<=? and t_sim>?", (sessao, t, t - 3600))]
