@@ -48,7 +48,7 @@
     jae: { passos: [8, 9, 10], min: 27.5 },
     tudo: { passos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], min: 18 }
   };
-  var cenaAtual = 'tudo';
+  var cenaAtual = 'passou';
   function tem(n) { return CENAS[cenaAtual].passos.indexOf(n) >= 0; }
   var barra = $('[data-demo-barra]');
   var elN = $('[data-demo-n]'), elTexto = $('[data-demo-texto]');
@@ -177,6 +177,7 @@
 
   async function rodarDemo(cena) {
     if (cena) cenaAtual = cena;
+    var comChuva = !!(document.querySelector('[data-com-chuva]') || {}).checked;
     var tk = ++demo.token;
     demo.rodando = true; demo.passo = 0;
     botao.disabled = true;
@@ -184,126 +185,105 @@
     botoesCena.forEach(function (b) { b.disabled = true; b.classList.toggle('ativo', b.getAttribute('data-cena') === cenaAtual); });
     pagina.classList.add('palco-demo-on');
     var inicio = Relogio.cfg.inicio;
+    var m = function (min) { return inicio + min * 60; };
+    var n = 0, total = cenaAtual === 'passou' ? 6 : 5;
+    if (comChuva) total += 1;
+    function passo(texto, onde) { n += 1; demo.passo = n; elN.textContent = n + '/' + total; elTexto.innerHTML = texto; barra.hidden = false; foco(onde); }
+    async function alagamento() {
+      if (!ativo(tk)) return;
+      Relogio.irPara(m(29.2), 1);
+      recarregar(tela('motorista'), SRC_CABINE + '&v=D53534');
+      passo('10:49 · chuva forte: o ônibus anda devagar demais <b>dentro de Acari</b>. “Possível alagamento” na cabine e no CCO. Quem está no ponto também pode <b>relatar</b>.', 'motorista');
+      await pausa(4000);
+      await mostrarToque('passageiro', '[data-relato="alagamento"]', 2500);
+      var rb = doc('passageiro') && doc('passageiro').querySelector('[data-relato="alagamento"]');
+      if (rb && ativo(tk)) rb.click();
+      await pausa(3000);
+    }
     try {
-      // 1. linha e ponto escolhidos, relógio num instante em que um ônibus está a poucos minutos
-      Chuva.definir(0);
+      // preparação comum: linha 388, ponto perto de Acari, sinal antigo desfeito
+      Chuva.definir(comChuva ? 30 : 0);
       await cancelarSinalAntigo();
       if (!ativo(tk)) return;
       var nome = await pontoDaDemo();
-      if (!nome) throw new Error('não achei o ponto da demo na linha ' + DEMO.servico);
-      // ROTEIRO com horários fixos do replay (minutos depois das 10:20), em ordem cronológica:
-      //  18.0 janela → tô aqui → cabine | 22.6 o D53530 passa → IA pergunta → CCO decide
-      //  28.0 chove forte → 29.0 D53534 lento em Acari → alerta | 32.6 o D53534 chega atrasado → entra com Jaé
-      var m = function (min) { return inicio + min * 60; };
-      Relogio.irPara(m(CENAS[cenaAtual].min), 1);
+      if (!nome) throw new Error('não achei o ponto da demo');
+      Relogio.irPara(m(cenaAtual === 'passou' ? 18 : 27.5), 1);
       P.guardarJSON('partiu.selecao', { servico: DEMO.servico, shape_id: DEMO.shape_id, stop_id: DEMO.stop_id });
       recarregar(tela('motorista'), SRC_CABINE);
       recarregar(tela('passageiro'));
-      if (tem(1)) legenda(1, '10:38 · linha 388, ponto <b>' + esc(nome) + '</b>. O próximo ônibus chega numa <b>janela</b>, não num minuto exato.', 'passageiro');
+      recarregar(tela('operacao'));
       var pronto = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-enviar]'); }, 60000, 400, true);
       if (!ativo(tk)) return;
       if (!pronto) throw new Error('o app de quem espera não carregou');
-      if (tem(1)) { rolar('passageiro', '#chegada'); await pausa(6000); }
 
-      if (tem(2)) {
-      // 2. tô aqui
-      if (!ativo(tk)) return;
-      legenda(2, 'Ela toca em <b>“Tô aqui”</b>. Só a contagem vai para a cabine: <b>nenhum dado pessoal</b>.', 'passageiro');
-      await mostrarToque('passageiro', '[data-enviar]', 2500);
-      if (!ativo(tk)) return;
-      await clicarTogAqui(tk);
-      await pausa(3000);
-      }
-
-      if (tem(3)) {
-      // 3. cabine
-      if (!ativo(tk)) return;
-      legenda(3, 'Na cabine do ônibus que vem, o ponto acende com <b>1 esperando</b>.', 'motorista');
-      await pausa(7000);
-      }
-
-      if (tem(4)) {
-      // 4. o ônibus passa direto (22.6)
-      if (!ativo(tk)) return;
-      Relogio.irPara(m(22.6), 1);
-      legenda(4, '10:42 · o ônibus <b>passou</b>. O GPS não sabe se ele parou: a IA vai perguntar <b>só a quem esperava</b>…', 'passageiro');
-      var pergunta = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-responder]'); }, 12000, 500);
-      if (!ativo(tk)) return;
-      if (pergunta) {
-        await mostrarToque('passageiro', '[data-responder][data-texto^="Passou direto"]', 2500);
+      if (cenaAtual === 'passou') {
+        passo('10:38 · ponto <b>' + esc(nome) + '</b>. Ela toca em <b>“Tô aqui”</b>: a cabine recebe só a contagem.', 'passageiro');
+        await mostrarToque('passageiro', '[data-enviar]', 2500);
         if (!ativo(tk)) return;
-        var r = doc('passageiro').querySelector('[data-responder][data-texto^="Passou direto"]') || doc('passageiro').querySelector('[data-responder]');
-        if (r) r.click();
+        await clicarTogAqui(tk);
+        await pausa(2500);
+        passo('Na cabine do ônibus que vem, o ponto acende com <b>1 esperando</b>.', 'motorista');
+        await pausa(4000);
+        if (!ativo(tk)) return;
+        Relogio.irPara(m(22.6), 1);
+        passo('10:42 · o ônibus <b>passa direto</b> pelo ponto. O GPS vê a passagem, não a porta.', 'motorista');
+        await pausa(3500);
+        if (!ativo(tk)) return;
+        passo('No CCO chega o alerta <b>“Passou direto”</b>. A IA sugere perguntar a quem esperava; <b>o operador aprova</b>.', 'operacao');
+        var prop = await esperar(tk, function () { return doc('operacao') && doc('operacao').querySelector('[data-perguntar]'); }, 25000, 500);
+        if (prop) {
+          await mostrarToque('operacao', '[data-perguntar]', 2500);
+          var pb = doc('operacao').querySelector('[data-perguntar]');
+          if (pb && ativo(tk)) pb.click();
+        }
+        if (!ativo(tk)) return;
+        passo('A pergunta chega <b>só para ela</b>: “Ele parou pra você?”. Ela responde.', 'passageiro');
+        var q = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-responder]'); }, 30000, 500);
+        if (q) {
+          await mostrarToque('passageiro', '[data-responder][data-texto^="Passou direto"]', 2500);
+          var r = doc('passageiro').querySelector('[data-responder][data-texto^="Passou direto"]') || doc('passageiro').querySelector('[data-responder]');
+          if (r && ativo(tk)) r.click();
+        }
+        await pausa(2500);
+        if (!ativo(tk)) return;
+        passo('A resposta volta ao alerta e reforça a triagem. <b>Um humano</b> decide se vira aviso público.', 'operacao');
+        await pausa(1200);
+        await mostrarToque('operacao', '.decision-primary', 3500);
+        if (comChuva) await alagamento();
+      } else {
+        passo('10:47 · ponto <b>' + esc(nome) + '</b>. Ela toca em <b>“Tô aqui”</b> e espera o próximo ônibus.', 'passageiro');
+        await mostrarToque('passageiro', '[data-enviar]', 2500);
+        if (!ativo(tk)) return;
+        await clicarTogAqui(tk);
+        await pausa(2500);
+        if (comChuva) await alagamento();
+        if (!ativo(tk)) return;
+        Relogio.irPara(m(32.6), 1);
+        passo('10:52 · o ônibus <b>para</b>. Ela entra e <b>paga com Jaé</b>: o toque prova que ele parou e mede a espera real.', 'passageiro');
+        await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-jae]'); }, 15000, 500);
+        await mostrarToque('passageiro', '[data-jae]', 2500);
+        var jb = doc('passageiro') && doc('passageiro').querySelector('[data-jae]');
+        if (jb && ativo(tk)) jb.click();
+        await pausa(2000);
+        if (!ativo(tk)) return;
+        passo('O app vira <b>“você está a bordo”</b>: destino, próximas paradas e chegada. O sinal sai da cabine.', 'passageiro');
+        rolar('passageiro', '#chegada, #sinal-acao');
+        await pausa(6000);
+        if (!ativo(tk)) return;
+        passo('A cabine ganha a <b>lotação estimada</b> pelos toques do Jaé.', 'motorista');
+        await pausa(4000);
+        if (!ativo(tk)) return;
+        passo('No CCO, <b>“O que o cartão diz”</b>: embarques, espera real, lotação e demanda por ponto. Sem identidade.', 'operacao');
+        rolar('operacao', '.jae-painel');
+        await pausa(7000);
       }
-      }
-
-      if (tem(5)) {
-      // 5. CCO decide
-      if (!ativo(tk)) return;
-      legenda(5, 'No monitor, o alerta chega com a resposta dela. A IA recomenda; <b>um humano</b> aceita, ajusta ou rejeita.', 'operacao');
-      await pausa(1500);
-      await mostrarToque('operacao', '.op-panel:not([hidden]) button', 3000);
-      await pausa(1500);
-      }
-
-      if (tem(6)) {
-      // 6. chuva forte (28.0) → D53534 lento em Acari (29.0)
-      if (!ativo(tk)) return;
-      Relogio.irPara(m(28), 1);
-      Chuva.definir(30);
-      recarregar(tela('motorista'), SRC_CABINE + '&v=D53534');
-      legenda(6, '10:48 · <b>chuva forte</b> (cenário). A cabine do próximo ônibus mostra as áreas de risco no caminho.', 'motorista');
-      await pausa(5000);
-      if (!ativo(tk)) return;
-      Relogio.irPara(m(29.2), 1);
-      legenda(7, '10:49 · o ônibus anda devagar demais <b>dentro de Acari</b>: “possível alagamento” na cabine e no monitor.', 'motorista');
-      await pausa(9000);
-      }
-
-      if (tem(8)) {
-      // 7. o ônibus chega atrasado e ela entra com Jaé (32.6)
-      if (!ativo(tk)) return;
-      legenda(8, 'Ela segue esperando e avisa de novo: <b>“Tô aqui”</b>.', 'passageiro');
-      Chuva.definir(0);
-      var novo = doc('passageiro') && doc('passageiro').querySelector('[data-novo-sinal]');
-      if (novo) novo.click();
-      await pausa(800);
-      await mostrarToque('passageiro', '[data-enviar]', 2000);
-      if (!ativo(tk)) return;
-      await clicarTogAqui(tk);
-      Relogio.irPara(m(32.6), 1);
-      await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-jae]'); }, 15000, 500);
-      if (!ativo(tk)) return;
-      legenda(9, '10:52 · o ônibus chega e ela <b>paga com Jaé</b>: o toque prova que ele parou, mede a espera real e tira o sinal da cabine.', 'passageiro');
-      await mostrarToque('passageiro', '[data-jae]', 2500);
-      if (!ativo(tk)) return;
-      var jae = doc('passageiro').querySelector('[data-jae]');
-      if (jae) jae.click();
-      await pausa(6000);
-      }
-
-      if (tem(10)) {
-      // 8. o que o cartão diz
-      if (!ativo(tk)) return;
-      legenda(10, 'No monitor, <b>“O que o cartão diz”</b>: embarques, espera real, lotação e de onde a demanda sai. Sem identidade.', 'operacao');
-      rolar('operacao', '.jae-painel');
-      await pausa(12000);
-      }
-
     } catch (e) {
-      if (ativo(tk)) {
-        barra.hidden = true;
-        pagina.removeAttribute('data-foco');
-        P.toast('A demo guiada parou: ' + e.message + '. Dá para seguir manualmente pelo roteiro.', 9000);
-      }
+      if (ativo(tk)) { barra.hidden = true; pagina.removeAttribute('data-foco'); P.toast('A demo parou: ' + e.message, 9000); }
     } finally {
-      if (demo.token === tk) {
-        pagina.classList.remove('palco-demo-on');
-        encerrar('▶ repetir demo');
-      }
+      if (demo.token === tk) { pagina.classList.remove('palco-demo-on'); encerrar('▶ ver de novo'); }
     }
   }
-  botao.addEventListener('click', function () { demo.alvo = 0; rodarDemo('tudo'); });
+  botao.addEventListener('click', function () { demo.alvo = 0; rodarDemo(cenaAtual === 'tudo' ? 'passou' : cenaAtual); });
   botoesCena.forEach(function (b) { b.addEventListener('click', function () { demo.alvo = 0; rodarDemo(b.getAttribute('data-cena')); }); });
   $('[data-demo-prox]').addEventListener('click', function () { if (demo.rodando) demo.alvo = demo.passo + 1; });
   $('[data-demo-ant]').addEventListener('click', function () {
@@ -319,6 +299,6 @@
 
   P.iniciarPagina(async function () {
     pintar();
-    botao.hidden = false;
+    botao.hidden = true;
   });
 })();

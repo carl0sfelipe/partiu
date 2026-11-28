@@ -7,7 +7,7 @@
 <title>Partiu — a janela é a promessa</title>
 <meta name="description" content="Partiu mostra quando o ônibus do Rio chega como uma janela honesta, leva o seu tô aqui ao motorista e deixa a operação decidir o que vira aviso público. Replay de um sábado real com horário simulado.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23062E2B'/%3E%3Cpath d='M16 47C23 33 24 17 47 17' fill='none' stroke='%23DDF45B' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='47' r='6' fill='%23FFC94A'/%3E%3Ccircle cx='47' cy='17' r='6' fill='%23FFFCF4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/static/estilo.css?v=19">
+<link rel="stylesheet" href="/static/estilo.css?v=20">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -50,17 +50,16 @@
         <button type="button" data-chuva="10">moderada</button>
         <button type="button" data-chuva="30">forte</button>
       </div>
-      <button type="button" class="btn-demo" data-demo>▶ tudo (2 min)</button>
+      <button type="button" class="btn-demo" data-demo hidden>▶ demo</button>
     </div>
   </header>
   <p class="status-global" data-status-global hidden></p>
 
   <nav class="palco-cenas" aria-label="Ver cada funcionalidade funcionando">
     <span class="palco-cenas-tit">Veja funcionando, uma de cada vez:</span>
-    <button type="button" data-cena="janela"><b>1</b> Janela + “Tô aqui” na cabine</button>
-    <button type="button" data-cena="passou"><b>2</b> Passou direto → IA pergunta → CCO decide</button>
-    <button type="button" data-cena="chuva"><b>3</b> Chuva → alerta de alagamento</button>
-    <button type="button" data-cena="jae"><b>4</b> Embarque com Jaé → espera real e lotação</button>
+    <button type="button" data-cena="passou"><b>1</b> Ônibus passou direto → CCO aprova pergunta → passageira confirma</button>
+    <button type="button" data-cena="jae"><b>2</b> Ônibus parou → embarque com Jaé → “a bordo”</button>
+    <label><input type="checkbox" data-com-chuva> com chuva forte</label>
   </nav>
 
   <nav class="palco-abas" aria-label="Escolher tela">
@@ -81,7 +80,7 @@
     <section class="palco-col col-monitor" data-col="operacao" aria-label="Monitor da operação">
       <div class="palco-rotulo"><span class="n">03</span><b>Quem decide</b><small>monitor do CCO</small><a href="/static/cco.html">abrir ↗</a></div>
       <div class="moldura-monitor">
-        <div class="moldura-tela"><iframe src="/static/cco.html?embed=1" title="Painel do CCO"></iframe></div>
+        <div class="moldura-tela"><iframe src="/static/cco.html?embed=1" title="Painel do CCO" data-tela="operacao"></iframe></div>
         <div class="moldura-pe" aria-hidden="true"></div><div class="moldura-base" aria-hidden="true"></div>
       </div>
     </section>
@@ -107,7 +106,7 @@
   <button type="button" data-demo-prox aria-label="Próximo passo">▶</button>
   <button type="button" data-demo-pular>pular ✕</button>
 </div>
-<script src="/static/app.js?v=19"></script>
-<script src="/static/palco.js?v=19"></script>
+<script src="/static/app.js?v=20"></script>
+<script src="/static/palco.js?v=20"></script>
 </body>
 </html>

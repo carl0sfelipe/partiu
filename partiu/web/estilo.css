@@ -1182,3 +1182,10 @@ textarea.campo{resize:vertical;min-height:96px}
   .palco-cenas button{flex:0 0 auto;padding:6px 10px;font-size:12px}
   .palco-cenas-tit{display:none}
 }
+.relatar{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--paper)}
+.relatar .chips{margin:8px 0 6px;display:flex;flex-wrap:wrap;gap:6px}
+.proposta{margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--sun-soft);border:1px solid var(--sun)}
+.proposta-tit{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--sun-ink)}
+.proposta-txt{margin:0;font-size:14px}
+.proposta-ops{margin:4px 0 8px;font-size:12px;color:var(--muted)}
+.palco-cenas label{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--sans);margin-left:6px;cursor:pointer}

@@ -934,6 +934,20 @@
     var b = ev.target.closest('[data-apagar-agenda]');
     if (b) apagarAgenda(Number(b.getAttribute('data-apagar-agenda')));
   });
+  // Relato por iniciativa do passageiro
+  var elRelatar = $('#relatar');
+  if (elRelatar) elRelatar.addEventListener('click', async function (ev) {
+    var b = ev.target.closest('[data-relato]');
+    if (!b || !estado.servico || !estado.stopId) return;
+    b.disabled = true;
+    try {
+      var r = await api('/api/relatos', { metodo: 'POST', corpo: { sessao: sessao, servico: estado.servico, stop_id: estado.stopId, tipo: b.getAttribute('data-relato'), t: Relogio.t() } });
+      toast('Relato enviado à operação' + (r.relatos_no_ponto > 1 ? ' (' + r.relatos_no_ponto + ' pessoas relataram aqui)' : '') + '. Obrigado!');
+    } catch (e) { toast(e.message); }
+    setTimeout(function () { b.disabled = false; }, 4000);
+  });
+  setInterval(function () { if (elRelatar) elRelatar.hidden = !estado.stopId; }, 1000);
+
   // Mudou a velocidade ou reiniciou o replay (nesta aba ou em outra): atualiza na hora.
   var tempoMudou = null;
   Relogio.aoMudar(function () {

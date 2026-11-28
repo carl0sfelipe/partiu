@@ -14,7 +14,7 @@
   // Tela de depois do login: não há campo de nome; a sessão da operação assina a decisão.
   var OPERADOR = 'sessão da operação (CCO)';
   var ROTULOS = {
-    passou_direto: 'Passou direto', parado: 'Parado', buraco: 'Buraco de intervalo',
+    passou_direto: 'Passou direto', relato_passageiro: 'Relato de passageiro', parado: 'Parado', buraco: 'Buraco de intervalo',
     comboio: 'Comboio', possivel_alagamento: 'Possível alagamento'
   };
   var NIVEIS = { nenhum: 'sem comunicação', alerta_generico: 'alerta genérico', aviso_aos_afetados: 'aviso aos afetados' };
@@ -26,6 +26,7 @@
     parado: 'Ela não sabe por que o ônibus parou: ponto, trânsito, embarque ou problema mecânico. Por isso a decisão não é dela.',
     buraco: 'Ela viu a distância entre ônibus, não a rua. Um intervalo largo pode ser acúmulo, reserva ou desvio. Por isso a decisão não é dela.',
     comboio: 'Ela viu ônibus juntos no traçado, não o motivo. Por isso a decisão não é dela.',
+    relato_passageiro: 'Veio de quem está no ponto, sem confirmação do GPS. Mais relatos no mesmo ponto aumentam a confiança.',
     possivel_alagamento: 'Ela viu o veículo sumir do traçado numa área de risco, não a chuva nem a rua. Por isso a decisão não é dela.'
   };
   var ICON_ARROW = '<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>';
@@ -140,6 +141,12 @@
           '<button type="button" class="btn btn-secundario" data-cancelar-ajuste>Cancelar edição</button></div></div>';
       }
 
+      if (a.pergunta_proposta) {
+        var pp = a.pergunta_proposta;
+        html += '<div class="proposta"><p class="proposta-tit">A IA sugere perguntar a quem esperava no ponto (' + pp.destinatarios + ' ' + P.plural(pp.destinatarios, 'pessoa', 'pessoas') + ')</p>' +
+          '<p class="proposta-txt">“' + esc(pp.texto) + '”</p><p class="proposta-ops">' + pp.opcoes.map(esc).join(' · ') + '</p>' +
+          '<button type="button" class="btn btn-primario" data-perguntar="' + esc(id) + '">Aprovar e enviar a pergunta</button></div>';
+      }
       html += '<div class="decision-buttons">' +
         '<button type="button" class="decision-primary" data-decidir="aceitou" data-id="' + esc(id) + '">Aceitar' + ICON_ARROW + '</button>' +
         '<div class="botoes-inline">' +
@@ -305,7 +312,15 @@
     });
   });
 
-  el.painelRevisar.addEventListener('click', function (ev) {
+  el.painelRevisar.addEventListener('click', async function (ev) {
+    var pq = ev.target.closest('[data-perguntar]');
+    if (pq) {
+      pq.disabled = true;
+      try { await api('/api/cco/alertas/' + encodeURIComponent(pq.getAttribute('data-perguntar')) + '/perguntar', { metodo: 'POST', corpo: {} });
+            toast('Pergunta enviada a quem esperava no ponto.'); carregar(); }
+      catch (e) { el.status.erro(e.message); pq.disabled = false; }
+      return;
+    }
     var gt = ev.target.closest('[data-grupo-toggle]');
     if (gt) { var kg = gt.getAttribute('data-grupo-toggle'); estado.gruposAbertos[kg] = !estado.gruposAbertos[kg]; render(); return; }
     var b = ev.target.closest('[data-decidir]');

@@ -29,6 +29,10 @@ def cria_tabelas():
 
 
 cria_tabelas()
+with S.db() as _c:
+    if "aprovada" not in {r[1] for r in _c.execute("pragma table_info(perguntas)")}:
+        _c.execute("alter table perguntas add column aprovada integer default 1")
+    _c.execute("create table if not exists relatos (id integer primary key autoincrement, sessao text, servico text, stop_id text, tipo text, t_sim real)")
 
 
 def guarda_evento(e, t):
@@ -58,8 +62,10 @@ def contexto(e, t, sessoes):
 
     def cria_pergunta(sessao, texto, opcoes, modelo):
         with S.db() as c:
-            return c.execute("insert into perguntas (id_evento, sessao, texto, opcoes, modelo, criado_em) values (?,?,?,?,?,?)",
-                             (e["id_evento"], sessao, texto, json.dumps(opcoes, ensure_ascii=False), modelo, time.time())).lastrowid
+            # "passou direto": a pergunta fica como PROPOSTA até um operador do CCO aprovar o envio
+            aprovada = 0 if e["tipo"] == "passou_direto" else 1
+            return c.execute("insert into perguntas (id_evento, sessao, texto, opcoes, modelo, criado_em, aprovada) values (?,?,?,?,?,?,?)",
+                             (e["id_evento"], sessao, texto, json.dumps(opcoes, ensure_ascii=False), modelo, time.time(), aprovada)).lastrowid
 
     return {"ponto": ponto, "veiculo": veiculo, "respostas": respostas, "candidatos": sessoes, "cria_pergunta": cria_pergunta}
 
@@ -68,7 +74,10 @@ def roda_agente(e, t, sessoes):
     with S.db() as c:
         if c.execute("select 1 from agente_execucoes where id_evento=?", (e["id_evento"],)).fetchone(): return
         c.execute("insert into agente_execucoes (id_evento, decisao, criado_em) values (?, 'rodando', ?)", (e["id_evento"], time.time()))
-    r = agente_pergunta(e, contexto(e, t, sessoes))
+    # passou direto: o rascunho da pergunta sai na hora (regras) e vai para aprovação humana no CCO;
+    # os demais casos (a bordo, parado, alagamento) o agente decide se e o que perguntar
+    from .agentes import _pergunta_por_regras
+    r = (_pergunta_por_regras if e["tipo"] == "passou_direto" else agente_pergunta)(e, contexto(e, t, sessoes))
     with S.db() as c:
         c.execute("update agente_execucoes set decisao=?, motivo=?, modelo=?, passos=? where id_evento=?",
                   (r["decisao"], r.get("resumo") or r.get("motivo"), r["modelo"], json.dumps(r.get("passos", [])), e["id_evento"]))
@@ -102,7 +111,7 @@ def perguntas(sessao: str, t: float, chuva_mm: float = 0.0):
             roda_agente(e, t, abordo)
     with S.db() as c:
         return [dict(r, opcoes=json.loads(r["opcoes"])) for r in
-                c.execute("select id, id_evento, texto, opcoes, modelo from perguntas where sessao=? and resposta is null", (sessao,))]
+                c.execute("select id, id_evento, texto, opcoes, modelo from perguntas where sessao=? and resposta is null and coalesce(aprovada,1)=1", (sessao,))]
 
 
 class Resposta(BaseModel):
@@ -147,18 +156,26 @@ def alertas(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
         evs = [json.loads(r[0]) for r in c.execute("select dados from eventos where t_sim<=? order by t_sim desc", (t,))]
         dec = {r["id_evento"]: dict(r) for r in c.execute("select * from decisoes")}
     if servico: evs = [e for e in evs if e["servico"] == servico]
-    prioridade = {"possivel_alagamento": 0, "passou_direto": 1, "buraco": 2, "parado": 3, "comboio": 4}
+    prioridade = {"possivel_alagamento": 0, "relato_passageiro": 0, "passou_direto": 1, "buraco": 2, "parado": 3, "comboio": 4}
     evs.sort(key=lambda e: (e["id_evento"] in dec, prioridade.get(e["tipo"], 9), e["detectado_em"]))
     feitas, out = 0, []
     for e in evs[:60]:
         with S.db() as c:
             tem = c.execute("select 1 from triagens where id_evento=?", (e["id_evento"],)).fetchone()
         tr = None
-        if tem or feitas < MAX_TRIAGENS_POR_CHAMADA:
+        if e["tipo"] == "relato_passageiro":
+            n = e.get("n", 1)
+            tr = {"id_evento": e["id_evento"], "avaliado_em": e["detectado_em"], "modelo_triagem": "regras", "confianca": min(0.9, 0.4 + 0.2 * n),
+                  "recomendacao": "avisar" if n >= 2 else "monitorar", "nivel_comunicacao": "alerta_generico" if n >= 2 else "nenhum",
+                  "texto_sugerido": e["descricao"], "justificativa": f"{n} relato(s) de passageiros no mesmo ponto; mais relatos aumentam a confiança.", "n_respostas": 0}
+        elif tem or feitas < MAX_TRIAGENS_POR_CHAMADA:
             if not tem: feitas += 1
             tr = triagem(e)
+        with S.db() as c:
+            pend = c.execute("select texto, opcoes, count(*) n from perguntas where id_evento=? and aprovada=0 group by texto", (e["id_evento"],)).fetchone()
+        prop = {"texto": pend["texto"], "opcoes": json.loads(pend["opcoes"]), "destinatarios": pend["n"]} if pend else None
         out.append({"evento": e, "respostas": [x for x in respostas(e["id_evento"]) if x["resposta"]],
-                    "triagem": tr, "decisao": dec.get(e["id_evento"])})
+                    "triagem": tr, "decisao": dec.get(e["id_evento"]), "pergunta_proposta": prop})
     return {"ia_ativa": tem_llm(), "alertas": out}
 
 
@@ -226,3 +243,42 @@ def avisos_publicos(servico: str, t: float):
                             where e.servico=? and e.t_sim<=? and d.decisao_humana in ('aceitou','ajustou')
                               and t.recomendacao='avisar' order by e.t_sim desc limit 5""", (servico, t)).fetchall()
     return [dict(r) for r in rows if r["texto"]]
+
+
+@S.app.post("/api/cco/alertas/{id_evento}/perguntar")
+def aprova_pergunta(id_evento: str):
+    """O operador aprova a pergunta proposta: ela chega a quem deu sinal no ponto."""
+    with S.db() as c:
+        n = c.execute("update perguntas set aprovada=1 where id_evento=? and aprovada=0", (id_evento,)).rowcount
+    if not n: raise HTTPException(404, "nenhuma pergunta pendente para esse alerta")
+    return {"ok": True, "enviadas": n}
+
+
+RELATOS = {"chuva": "Chuva forte", "alagamento": "Alagamento", "lotado": "Ônibus lotado", "nao_parou": "Ônibus não parou"}
+
+
+class Relato(BaseModel):
+    sessao: str
+    servico: str
+    stop_id: str
+    tipo: str
+    t: float
+
+
+@S.app.post("/api/relatos")
+def relata(r: Relato):
+    """Iniciativa do passageiro: ele conta o que vê. Vira alerta no CCO (agrupado por ponto e tipo)."""
+    S.janela(r.t)
+    if r.tipo not in RELATOS: raise HTTPException(400, "tipo de relato inválido")
+    with S.db() as c:
+        c.execute("insert into relatos (sessao, servico, stop_id, tipo, t_sim) values (?,?,?,?,?)", (r.sessao, r.servico, r.stop_id, r.tipo, r.t))
+        n = c.execute("select count(distinct sessao) from relatos where servico=? and stop_id=? and tipo=? and t_sim>?",
+                      (r.servico, r.stop_id, r.tipo, r.t - 1800)).fetchone()[0]
+    nome = next((p["nome"] for s_ in S.replay.linha(r.servico) for p in s_["pontos"] if p["stop_id"] == r.stop_id), r.stop_id) if r.servico in S.replay.linhas else r.stop_id
+    ev = {"id_evento": f"rel-{r.servico}-{r.stop_id}-{r.tipo}", "detectado_em": iso(r.t), "tipo": "relato_passageiro",
+          "servico": r.servico, "id_veiculo": "", "stop_id": r.stop_id, "n": n,
+          "descricao": f"{RELATOS[r.tipo]} relatado por {n} passageiro(s) no ponto {nome} (linha {r.servico}).",
+          "evidencia": "Relato espontâneo no app; sem identidade.", "confianca": min(0.9, 0.4 + 0.2 * n), "modelo_detector": "relato-passageiro"}
+    with S.db() as c:
+        c.execute("insert or replace into eventos values (?,?,?,?,?)", (ev["id_evento"], ev["tipo"], ev["servico"], r.t, json.dumps(ev, ensure_ascii=False)))
+    return {"ok": True, "relatos_no_ponto": n}
