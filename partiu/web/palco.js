@@ -206,8 +206,8 @@
     pagina.classList.add('palco-demo-on');
     var inicio = Relogio.cfg.inicio;
     var m = function (min) { return inicio + min * 60; };
-    var n = 0, total = cenaAtual === 'passou' ? 7 : 6;
-    if (comChuva) total += cenaAtual === 'passou' ? 1 : 2;
+    var n = 0, total = cenaAtual === 'passou' ? 7 : cenaAtual === 'plan' ? 4 : 6;
+    if (comChuva && cenaAtual !== 'plan') total += cenaAtual === 'passou' ? 1 : 2;
     function passo(texto, onde) { n += 1; demo.passo = n; elN.textContent = n + '/' + total; elTexto.innerHTML = texto; barra.hidden = false; foco(onde); }
     // A espera de verdade: o relógio corre (30×, e 10× no último minuto) e o app mostra a janela encolhendo.
     // A espera de verdade: o relógio corre (30×, e 10× no último minuto) e a janela encolhe. Para 15 s ANTES
@@ -252,7 +252,7 @@
       P.guardarJSON('partiu.selecao', { servico: DEMO.servico, shape_id: DEMO.shape_id, stop_id: DEMO.stop_id });
       recarregar(tela('motorista'), SRC_CABINE);
       recarregar(tela('passageiro'));
-      recarregar(tela('operacao'));
+      recarregar(tela('operacao'), '/static/cco.html?embed=1');
       var pronto = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-enviar]'); }, 60000, 400, true);
       if (!ativo(tk)) return;
       if (!pronto) throw new Error('o app de quem espera não carregou');
@@ -297,6 +297,40 @@
         await pausa(1200);
         await mostrarToque('operacao', '.decision-primary', 3500);
         if (comChuva) await alagamento();
+      } else if (cenaAtual === 'plan') {
+        var dp = doc('passageiro');
+        passo('Ela aceita a sugestão: <b>planejar a semana</b> e ganhar pontos. Ida às 07:40 e volta às 18:10, seg a sex.', 'passageiro');
+        await mostrarToque('passageiro', '#planejador summary', 2200);
+        var pl = dp.getElementById('planejador'); if (pl) pl.open = true;
+        await esperar(tk, function () { var o = dp.getElementById('ag-ponto'); return o && o.options.length > 1; }, 10000, 300, true);
+        var ponto = dp.getElementById('ag-ponto'); if (ponto && !ponto.value) ponto.selectedIndex = 3;
+        async function viagem(hora) {
+          ['seg', 'ter', 'qua', 'qui', 'sex'].forEach(function (d) { var c = dp.querySelector('#agenda-dias [data-dia="' + d + '"]'); if (c && c.getAttribute('aria-pressed') !== 'true') c.click(); });
+          dp.getElementById('agenda-hora').value = hora;
+          await mostrarToque('passageiro', '#agenda-salvar', 1800);
+          if (ativo(tk)) dp.getElementById('agenda-salvar').click();
+          await pausa(1500);
+        }
+        await viagem('07:40'); if (!ativo(tk)) return;
+        await viagem('18:10'); if (!ativo(tk)) return;
+        rolar('passageiro', '#agenda-lista');
+        await pausa(2500);
+        if (!ativo(tk)) return;
+        recarregar(tela('operacao'), '/static/planejamento.html?embed=1');
+        passo('No CCO, a IA cruza <b>as agendas de todos</b> com a frota do GTFS (o <b>mínimo legal</b> da concessão) e recomenda onde reforçar.', 'operacao');
+        await esperar(tk, function () { var d = doc('operacao'); return d && d.querySelector('[data-dec="aceitou"]'); }, 60000, 500, true);
+        rolar('operacao', '#ia-resumo');
+        await pausa(6000);
+        if (!ativo(tk)) return;
+        passo('O operador decide: <b>aceita</b> o reforço que faz sentido…', 'operacao');
+        await mostrarToque('operacao', '[data-dec="aceitou"]', 2500);
+        var ac = doc('operacao').querySelector('[data-dec="aceitou"]'); if (ac && ativo(tk)) ac.click();
+        await pausa(2500);
+        if (!ativo(tk)) return;
+        passo('…e <b>rejeita</b> o que não faz. A IA recomenda; <b>quem decide é gente</b>, e tudo fica registrado.', 'operacao');
+        await mostrarToque('operacao', '[data-dec="rejeitou"]', 2500);
+        var rj = doc('operacao').querySelector('[data-dec="rejeitou"]'); if (rj && ativo(tk)) rj.click();
+        await pausa(4000);
       } else {
         passo(P.horaRio(Relogio.t()) + ' · ponto <b>' + esc(nome) + '</b>. Ela toca em <b>“Tô aqui”</b> e espera o próximo ônibus.', 'passageiro');
         await mostrarToque('passageiro', '[data-enviar]', 2500);
