@@ -154,6 +154,9 @@ def eventos(t: float, servico: Optional[str] = None):
     with trava: return detecta(replay, t, sinais_ativos(t), servico)
 
 
+from . import rotas_agentes  # noqa: E402,F401  (registra as rotas dos agentes)
+
+
 if os.path.isdir(WEB):
     app.mount("/static", StaticFiles(directory=WEB), name="static")
 

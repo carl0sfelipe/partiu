@@ -81,3 +81,21 @@ DOMINIO=partiu.casa docker compose up -d --build
 ```
 
 O Caddy emite o HTTPS sozinho quando o DNS de `partiu.casa` aponta para o VPS.
+
+## Agentes (Nível 3)
+
+| Agente | O que decide | Ferramentas |
+| --- | --- | --- |
+| **Pergunta ao passageiro** (`claude-opus-5-5`, loop de ferramentas) | Se vale perguntar, a quem e o quê; pode decidir não perguntar | `ver_evento`, `ver_ponto`, `ver_veiculo`, `ver_respostas`, `perguntar`, `nao_perguntar` |
+| **Triagem** (`claude-opus-5-5`, saída estruturada) | Confiança, avisar ou não, nível de comunicação e texto | Evento + respostas dos passageiros |
+| **Operador do CCO** (humano) | Aceita, rejeita ou ajusta; fica em `decisoes.csv` | Painel do CCO |
+
+O evento vem de um detector por regras (`regras-partiu-v1`), então a triagem já usa um modelo diferente de quem gerou o evento. Sem `ANTHROPIC_API_KEY`, os dois agentes usam uma política por regras e cada linha registra `regras-fallback` como modelo.
+
+| Endpoint | O que faz |
+| --- | --- |
+| `GET /api/perguntas?sessao=&t=` | Se o ônibus passou no ponto do sinal, o agente decide se pergunta; devolve as perguntas pendentes |
+| `POST /api/perguntas/{id}/resposta` | `{sessao, resposta}` |
+| `GET /api/cco/alertas?t=` | Alertas com evidência, respostas, triagem da IA e decisão |
+| `POST /api/cco/alertas/{id_evento}/decisao` | `{decisao: aceitou/rejeitou/ajustou, operador, texto_final?}` |
+| `GET /api/decisoes.csv`, `GET /api/eventos.csv` | Entregas dos Níveis 2 e 3 |

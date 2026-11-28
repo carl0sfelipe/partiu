@@ -1,0 +1,205 @@
+"""Os dois agentes do Partiu.
+
+1. Agente que pergunta (Nível 3, lado do passageiro): recebe um evento candidato, consulta
+   ferramentas (evento, ponto, veículo, respostas já dadas) e DECIDE se vale perguntar, a quem
+   e o quê. Pode também decidir não perguntar. Loop de ferramentas do SDK da Anthropic.
+2. Agente de triagem (Nível 3, lado do CCO): junta evento + respostas, dá confiança,
+   recomenda avisar ou não e redige o texto. Um humano aceita, rejeita ou ajusta.
+
+O detector é por regras (regras-partiu-v1), então a triagem já usa um modelo diferente de quem
+gerou o evento, como pede o desafio. Sem ANTHROPIC_API_KEY, os dois caem numa política por
+regras, registrada como "regras-fallback" em cada linha, para o sistema nunca fingir que usou IA.
+"""
+import json, os
+from typing import Literal, Optional
+from pydantic import BaseModel
+
+MODELO_PERGUNTA = os.environ.get("PARTIU_MODELO_PERGUNTA", "claude-opus-5-5")
+MODELO_TRIAGEM = os.environ.get("PARTIU_MODELO_TRIAGEM", "claude-opus-5-5")
+FALLBACK = "regras-fallback"
+
+
+def tem_llm():
+    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
+
+
+def _cliente():
+    import anthropic
+    return anthropic.Anthropic(max_retries=2, timeout=60)
+
+
+# ---------------------------------------------------------------- agente que pergunta
+SISTEMA_PERGUNTA = """Você é o agente do app Partiu, de passageiros de ônibus do Rio de Janeiro.
+O detector por regras achou um evento candidato. O GPS sabe onde o ônibus está, mas não sabe
+se ele parou para o passageiro, se estava lotado ou por que travou. Só o passageiro sabe.
+
+Sua tarefa: decidir se vale perguntar algo a um passageiro sobre este evento. Regras do produto:
+- Pergunte só o que o dado não sabe, e só se a resposta mudar a confiança do evento.
+- No máximo uma pergunta por passageiro por evento. Se já há respostas suficientes, não pergunte.
+- Pergunte só a quem está no lugar (quem deu sinal naquele ponto).
+- Pergunta curta, em português do Rio, com 2 a 4 opções de resposta em botões.
+- Nunca peça para a pessoa se expor (ir até a água, correr atrás do ônibus).
+Use as ferramentas para conferir o evento antes de decidir. Termine chamando `perguntar` ou
+`nao_perguntar`, e depois responda com uma frase dizendo o que decidiu e por quê."""
+
+
+def agente_pergunta(evento, contexto):
+    """contexto: dict com funções ponto(stop_id), veiculo(id), respostas(evento_id),
+    candidatos (lista de sessões com sinal no ponto) e cria_pergunta(sessao, texto, opcoes, modelo).
+    Devolve {"decisao": "perguntou"|"nao_perguntou", "motivo", "modelo", "passos": [...]}."""
+    if not tem_llm():
+        return _pergunta_por_regras(evento, contexto)
+
+    from anthropic import beta_tool
+    resultado = {"decisao": "nao_perguntou", "motivo": "o agente não concluiu", "modelo": MODELO_PERGUNTA, "passos": []}
+
+    @beta_tool
+    def ver_evento() -> str:
+        """Mostra o evento candidato completo: tipo, linha, veículo, ponto, evidência do GPS e confiança do detector."""
+        resultado["passos"].append("ver_evento")
+        return json.dumps(evento, ensure_ascii=False)
+
+    @beta_tool
+    def ver_ponto(stop_id: str) -> str:
+        """Mostra quantas pessoas deram sinal no ponto e as sessões candidatas a receber pergunta.
+
+        Args:
+            stop_id: Identificador do ponto (GTFS).
+        """
+        resultado["passos"].append(f"ver_ponto({stop_id})")
+        return json.dumps(contexto["ponto"](stop_id), ensure_ascii=False)
+
+    @beta_tool
+    def ver_veiculo(id_veiculo: str) -> str:
+        """Mostra a trajetória recente do veículo no traçado (tempo e distância) e a velocidade.
+
+        Args:
+            id_veiculo: Código do veículo.
+        """
+        resultado["passos"].append(f"ver_veiculo({id_veiculo})")
+        return json.dumps(contexto["veiculo"](id_veiculo), ensure_ascii=False)
+
+    @beta_tool
+    def ver_respostas() -> str:
+        """Mostra perguntas já feitas sobre este evento e as respostas recebidas."""
+        resultado["passos"].append("ver_respostas")
+        return json.dumps(contexto["respostas"](evento["id_evento"]), ensure_ascii=False)
+
+    @beta_tool
+    def perguntar(sessao: str, pergunta: str, opcoes: list[str]) -> str:
+        """Envia uma pergunta a um passageiro no app. Use no máximo uma vez.
+
+        Args:
+            sessao: Sessão do passageiro (uma das candidatas de ver_ponto).
+            pergunta: Texto curto da pergunta.
+            opcoes: De 2 a 4 respostas possíveis, como botões.
+        """
+        if resultado["decisao"] == "perguntou": return "Já existe uma pergunta para este evento."
+        if sessao not in contexto["candidatos"]: return f"Sessão inválida. Candidatas: {contexto['candidatos']}"
+        if not 2 <= len(opcoes) <= 4: return "Use de 2 a 4 opções."
+        pid = contexto["cria_pergunta"](sessao, pergunta, opcoes, MODELO_PERGUNTA)
+        resultado.update(decisao="perguntou", pergunta_id=pid, motivo=pergunta)
+        resultado["passos"].append("perguntar")
+        return f"Pergunta {pid} enviada."
+
+    @beta_tool
+    def nao_perguntar(motivo: str) -> str:
+        """Registra a decisão de não perguntar nada sobre este evento.
+
+        Args:
+            motivo: Por que não vale perguntar.
+        """
+        resultado.update(decisao="nao_perguntou", motivo=motivo)
+        resultado["passos"].append("nao_perguntar")
+        return "Registrado."
+
+    try:
+        runner = _cliente().beta.messages.tool_runner(
+            model=MODELO_PERGUNTA, max_tokens=4000, output_config={"effort": "low"},
+            system=SISTEMA_PERGUNTA,
+            tools=[ver_evento, ver_ponto, ver_veiculo, ver_respostas, perguntar, nao_perguntar],
+            messages=[{"role": "user", "content": f"Novo evento candidato: {evento['id_evento']} ({evento['tipo']}). "
+                                                   f"Sessões com sinal no ponto: {contexto['candidatos']}. Decida."}],
+            max_iterations=8,
+        )
+        for msg in runner:
+            texto = " ".join(b.text for b in msg.content if b.type == "text")
+            if texto and msg.stop_reason == "end_turn": resultado["resumo"] = texto
+    except Exception as e:      # sem rede ou erro da API: não derruba o app
+        r = _pergunta_por_regras(evento, contexto); r["motivo"] += f" (IA indisponível: {type(e).__name__})"
+        return r
+    return resultado
+
+
+def _pergunta_por_regras(evento, contexto):
+    if evento["tipo"] != "passou_direto" or not contexto["candidatos"]:
+        return {"decisao": "nao_perguntou", "motivo": "sem passageiro no local", "modelo": FALLBACK, "passos": []}
+    if contexto["respostas"](evento["id_evento"]):
+        return {"decisao": "nao_perguntou", "motivo": "já perguntado", "modelo": FALLBACK, "passos": []}
+    sessao = contexto["candidatos"][0]
+    pid = contexto["cria_pergunta"](sessao, f"O ônibus {evento['id_veiculo']} acabou de passar no seu ponto. Ele parou pra você?",
+                                    ["Parou e eu embarquei", "Passou direto", "Não vi"], FALLBACK)
+    return {"decisao": "perguntou", "pergunta_id": pid, "motivo": "passou direto com sinal ativo", "modelo": FALLBACK, "passos": []}
+
+
+# ---------------------------------------------------------------- agente de triagem
+class Triagem(BaseModel):
+    confianca: float
+    recomendacao: Literal["avisar", "nao_avisar"]
+    nivel_comunicacao: Literal["nenhum", "alerta_generico", "aviso_aos_afetados"]
+    texto_sugerido: Optional[str]
+    justificativa: str
+
+
+SISTEMA_TRIAGEM = """Você faz a triagem de alertas operacionais de ônibus para o Centro de Controle
+Operacional (CCO) da Secretaria Municipal de Transportes do Rio. Cada alerta veio de um detector
+por regras sobre o GPS e pode ter respostas de passageiros. Evento é candidato, não fato.
+
+Avalie:
+- confianca (0 a 1) de que o evento é real e relevante para o passageiro;
+- recomendacao: avisar o público ou não;
+- nivel_comunicacao: nenhum, alerta_generico (aviso público na linha) ou aviso_aos_afetados
+  (só quem deu sinal ou costuma pegar a linha naquele horário);
+- texto_sugerido: até 160 caracteres, português claro, sem jargão, ou null se não avisar;
+- justificativa: uma ou duas frases citando a evidência.
+Resposta de passageiro presente no local pesa mais que a regra. "Não vi" não confirma nada.
+Comboio sozinho raramente muda a espera do passageiro; buraco de intervalo muda.
+"Passou direto" confirmado por passageiro é falha de atendimento: avise o CCO, não o público."""
+
+
+def agente_triagem(evento, respostas):
+    """Devolve dict no formato de decisoes.csv (parte da IA)."""
+    if not tem_llm():
+        return _triagem_por_regras(evento, respostas)
+    try:
+        resp = _cliente().messages.parse(
+            model=MODELO_TRIAGEM, max_tokens=2000, output_config={"effort": "low"},
+            system=SISTEMA_TRIAGEM,
+            messages=[{"role": "user", "content": json.dumps({"evento": evento, "respostas_de_passageiros": respostas}, ensure_ascii=False)}],
+            output_format=Triagem,
+        )
+        if resp.stop_reason == "refusal" or resp.parsed_output is None:
+            raise RuntimeError("sem resposta estruturada")
+        t = resp.parsed_output.model_dump(); t["modelo_triagem"] = MODELO_TRIAGEM
+        t["confianca"] = round(min(max(t["confianca"], 0), 1), 2)
+        return t
+    except Exception as e:
+        t = _triagem_por_regras(evento, respostas); t["justificativa"] += f" (IA indisponível: {type(e).__name__})"
+        return t
+
+
+def _triagem_por_regras(evento, respostas):
+    conf = float(evento.get("confianca", 0.5)); tipo = evento["tipo"]
+    confirmou = any(r.get("resposta") == "Passou direto" for r in respostas)
+    negou = any(r.get("resposta", "").startswith("Parou") for r in respostas)
+    if tipo == "passou_direto":
+        conf = 0.85 if confirmou else 0.1 if negou else conf
+        return dict(confianca=conf, recomendacao="nao_avisar", nivel_comunicacao="nenhum", texto_sugerido=None,
+                    justificativa=("Passageiro confirmou que o ônibus passou direto: falha para o CCO tratar com a operadora."
+                                   if confirmou else "Sem confirmação do passageiro."), modelo_triagem=FALLBACK)
+    if tipo == "buraco":
+        return dict(confianca=conf, recomendacao="avisar", nivel_comunicacao="alerta_generico",
+                    texto_sugerido=f"Linha {evento['servico']} com intervalo acima do normal. Confira a previsão no app antes de sair.",
+                    justificativa="Intervalo muito acima da mediana da linha muda a espera no ponto.", modelo_triagem=FALLBACK)
+    return dict(confianca=round(conf * 0.6, 2), recomendacao="nao_avisar", nivel_comunicacao="nenhum", texto_sugerido=None,
+                justificativa="Evento isolado, sem efeito claro na espera do passageiro.", modelo_triagem=FALLBACK)
