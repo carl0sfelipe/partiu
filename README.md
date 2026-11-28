@@ -99,3 +99,18 @@ O evento vem de um detector por regras (`regras-partiu-v1`), então a triagem j�
 | `GET /api/cco/alertas?t=` | Alertas com evidência, respostas, triagem da IA e decisão |
 | `POST /api/cco/alertas/{id_evento}/decisao` | `{decisao: aceitou/rejeitou/ajustou, operador, texto_final?}` |
 | `GET /api/decisoes.csv`, `GET /api/eventos.csv` | Entregas dos Níveis 2 e 3 |
+
+## Agenda, planejamento e chuva
+
+| Endpoint | O que faz |
+| --- | --- |
+| `POST /api/agenda`, `GET /api/agenda?sessao=`, `DELETE /api/agenda/{id}` | Viagens da semana do passageiro (`dias`, `servico`, `stop_id`, `hora`) |
+| `GET /api/agenda/avisos?sessao=&t=` | Aviso proativo para viagens da agenda na próxima hora do replay |
+| `GET /api/agenda/progresso?sessao=` | Contribuições e nível; créditos Jaé aparecem só como simulação |
+| `GET /api/planejamento/{servico}?dia=util` | Demanda declarada x viagens programadas no GTFS, por hora |
+| `POST /api/embarques` | Jaé **simulado**: o passageiro "valida o cartão" num ônibus (prova de presença) |
+| `GET /api/chuva` | Áreas de risco (Acari e Jardim Maravilha, Desafio 4) e previsão real de chuva de hoje |
+
+`/api/perguntas`, `/api/cco/alertas` e `/api/eventos` aceitam `chuva_mm` (mm/h): o sábado do replay foi seco, então a chuva da demo é um **cenário simulado**. Com chuva, um ônibus muito mais lento que o normal dentro de área de risco vira `possivel_alagamento`, o agente pergunta a quem está a bordo e só a confirmação do passageiro leva a triagem a recomendar aviso.
+
+As agendas de outros passageiros, usadas no gráfico de planejamento, são sintéticas e gravadas com `simulado=1`.
