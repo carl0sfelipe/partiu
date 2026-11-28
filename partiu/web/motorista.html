@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b57d0">
+  <meta name="description" content="Partiu — tela do motorista: quantas pessoas esperam em cada ponto à frente.">
+  <title>Partiu — tela do motorista</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
+  <link rel="stylesheet" href="/static/estilo.css">
+</head>
+<body>
+  <!-- Topo fixo: marca, selo do horário simulado e velocidade do relógio (1x / 10x / 30x). -->
+  <header class="topo">
+    <div class="topo__dentro">
+      <div class="topo__linha">
+        <a class="marca" href="/"><span class="marca__logo" aria-hidden="true">🚌</span>Partiu <small>motorista</small></a>
+        <div class="relogio-ctl" role="group" aria-label="Velocidade do relógio simulado">
+          <button type="button" class="btn-vel" data-vel="1" aria-pressed="false" title="Tempo real">1x</button>
+          <button type="button" class="btn-vel" data-vel="10" aria-pressed="false" title="Dez vezes mais rápido">10x</button>
+          <button type="button" class="btn-vel" data-vel="30" aria-pressed="false" title="Trinta vezes mais rápido">30x</button>
+          <button type="button" class="btn-reiniciar" data-reiniciar title="Voltar o relógio para o início do replay">↻ Reiniciar</button>
+        </div>
+      </div>
+      <div class="selo" role="status" aria-live="off">Replay de sábado real · horário simulado <span data-hora>--:--</span><span class="fim-replay" data-fim hidden>· fim do replay</span></div>
+      <div class="progresso" aria-hidden="true"><div class="progresso__barra" data-progresso></div></div>
+    </div>
+  </header>
+  <p class="status-global" data-status-global hidden></p>
+
+  <main>
+    <!-- Sem ?v= : campo para digitar o código do veículo. -->
+    <section class="cartao motorista-sem-v" id="busca" aria-labelledby="titulo-busca">
+      <h2 id="titulo-busca">Tela do motorista</h2>
+      <p class="dica">Digite o código do veículo (por exemplo, <b>D53606</b>) para ver quantas pessoas esperam em cada ponto à frente.</p>
+      <form id="form-veiculo" class="campo-linha">
+        <input type="text" id="veiculo" class="campo" placeholder="Código do veículo" autocomplete="off" autocapitalize="characters" inputmode="text" aria-label="Código do veículo">
+        <button type="submit" class="btn btn-primario">Abrir</button>
+      </form>
+      <p class="dica" style="margin-top:10px">Não sabe o código? Toque num ônibus no <a href="/">mapa do passageiro</a> e escolha "ver tela do motorista".</p>
+    </section>
+
+    <!-- Com ?v=ID: próximos pontos. -->
+    <section id="tela" hidden>
+      <section class="cartao" aria-labelledby="titulo-veiculo">
+        <div class="veiculo-cabeca">
+          <h1 class="veiculo-titulo" id="titulo-veiculo">Veículo <span id="veiculo-id"></span><small id="veiculo-linha"></small></h1>
+          <a class="btn btn-secundario btn-pequeno" href="/static/motorista.html">Trocar veículo</a>
+        </div>
+        <div class="veiculo-status" id="veiculo-status"></div>
+        <p class="status" id="status-motorista" role="status"></p>
+      </section>
+
+      <div class="cartao" id="sem-posicao" hidden>
+        <p class="atencao" style="font-size:20px">Veículo sem posição neste horário</p>
+        <p class="dica" id="sem-posicao-detalhe"></p>
+      </div>
+
+      <section class="cartao" aria-labelledby="titulo-pontos" id="cartao-pontos" hidden>
+        <h2 id="titulo-pontos">Próximos pontos</h2>
+        <ul id="pontos" class="pontos"></ul>
+        <p class="atualizado" id="atualizado"></p>
+      </section>
+    </section>
+
+    <footer class="rodape">
+      <a href="/">Mapa do passageiro</a> · <a href="/static/cco.html">painel do CCO</a>
+    </footer>
+  </main>
+
+  <script src="/static/app.js"></script>
+  <script src="/static/motorista.js"></script>
+</body>
+</html>

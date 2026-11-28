@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b57d0">
+  <meta name="description" content="Partiu — painel do operador do CCO: alertas do detector, triagem da IA e decisão humana.">
+  <title>Partiu — painel do CCO</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
+  <link rel="stylesheet" href="/static/estilo.css">
+</head>
+<body>
+  <!-- Topo fixo: marca, selo do horário simulado e velocidade do relógio (1x / 10x / 30x). -->
+  <header class="topo">
+    <div class="topo__dentro">
+      <div class="topo__linha">
+        <a class="marca" href="/"><span class="marca__logo" aria-hidden="true">🚌</span>Partiu <small>CCO</small></a>
+        <div class="relogio-ctl" role="group" aria-label="Velocidade do relógio simulado">
+          <button type="button" class="btn-vel" data-vel="1" aria-pressed="false" title="Tempo real">1x</button>
+          <button type="button" class="btn-vel" data-vel="10" aria-pressed="false" title="Dez vezes mais rápido">10x</button>
+          <button type="button" class="btn-vel" data-vel="30" aria-pressed="false" title="Trinta vezes mais rápido">30x</button>
+          <button type="button" class="btn-reiniciar" data-reiniciar title="Voltar o relógio para o início do replay">↻ Reiniciar</button>
+        </div>
+      </div>
+      <div class="selo" role="status" aria-live="off">Replay de sábado real · horário simulado <span data-hora>--:--</span><span class="fim-replay" data-fim hidden>· fim do replay</span></div>
+      <div class="progresso" aria-hidden="true"><div class="progresso__barra" data-progresso></div></div>
+    </div>
+  </header>
+  <p class="status-global" data-status-global hidden></p>
+
+  <main>
+    <!-- Selo quando a IA está desligada (triagem por regras). -->
+    <div id="ia-selo" class="ia-off" role="status" hidden>⚠️ IA desligada: triagem por regras (regras-fallback)</div>
+
+    <section class="cartao" aria-labelledby="titulo-cco">
+      <h2 id="titulo-cco">Alertas para revisar</h2>
+      <p class="dica">Cada alerta é um candidato do detector por regras sobre o GPS. A IA faz a triagem; a decisão é sua.</p>
+
+      <div class="ferramentas">
+        <div>
+          <label class="rotulo-campo" for="operador">Nome do operador</label>
+          <input type="text" id="operador" class="campo" placeholder="Seu nome" autocomplete="name">
+        </div>
+        <div>
+          <label class="rotulo-campo" for="filtro-tipo">Tipo de alerta</label>
+          <select id="filtro-tipo" class="campo">
+            <option value="">Todos os tipos</option>
+            <option value="passou_direto">Passou direto</option>
+            <option value="parado">Parado</option>
+            <option value="buraco">Buraco de intervalo</option>
+            <option value="comboio">Comboio</option>
+            <option value="possivel_alagamento">Possível alagamento</option>
+          </select>
+        </div>
+        <div class="filtro-linha">
+          <label><input type="checkbox" id="so-pendentes" checked> Só sem decisão</label>
+          <button type="button" class="btn btn-secundario" id="atualizar">Atualizar</button>
+        </div>
+      </div>
+
+      <p class="resumo" id="resumo"></p>
+      <div class="links-csv">
+        <a href="/api/eventos.csv" download="eventos.csv">⬇ eventos.csv</a>
+        <a href="/api/decisoes.csv" download="decisoes.csv">⬇ decisoes.csv</a>
+      </div>
+      <p class="status" id="status-cco" role="status"></p>
+    </section>
+
+    <div id="alertas" aria-live="polite"></div>
+
+    <footer class="rodape">
+      <a href="/">Mapa do passageiro</a> · <a href="/static/motorista.html">tela do motorista</a>
+    </footer>
+  </main>
+
+  <script src="/static/app.js"></script>
+  <script src="/static/cco.js"></script>
+</body>
+</html>

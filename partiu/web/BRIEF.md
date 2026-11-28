@@ -92,3 +92,6 @@ esperam em cada ponto. O operador do CCO revisa alertas que a IA preparou. Tudo 
 ## Pedidos ao backend
 
 (escreva aqui o que faltar no servidor)
+
+- Nada faltou: todas as rotas listadas neste BRIEF (incluindo as da agenda) já existem em `partiu/servidor.py`,
+  `rotas_agentes.py` e `planejamento.py`, e `/static/*` e `/` servem esta pasta. Nenhuma alteração de rota foi necessária.

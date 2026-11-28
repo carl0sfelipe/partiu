@@ -50,6 +50,12 @@ Entregas: [saidas/previsoes-caso-principal.csv](saidas/previsoes-caso-principal.
 - Dados, GTFS e scripts da organização do Builders Day (pasta `mobilidade/`). As funções de projeção no traçado e leitura do GPS em `partiu/gtfs.py` foram adaptadas de `mobilidade/scripts/chegadas_observadas.py`, e a validação usa `mobilidade/scripts/avaliar_previsao.py`.
 - Bibliotecas: numpy, FastAPI, Uvicorn.
 - Fonte dos dados: SMTR, Prefeitura do Rio de Janeiro.
+- Leaflet e mapas do OpenStreetMap, via CDN.
+
+### Como a IA foi usada para construir
+
+- **Backend, previsão, detector e agentes:** escritos com o Claude Code (Claude Opus 5.5), revisados e testados pelo time.
+- **Frontend (`partiu/web/`):** gerado pelo **GLM 5.4 (Z.ai) via dsh**, a partir de uma especificação fechada (`partiu/web/BRIEF.md`) com o contrato real da API. O resultado só foi aceito quando o oráculo `partiu/web/oraculo.sh` saiu com código 0: arquivos presentes, `node --check` em cada `.js`, endpoints usados por cada página, selo de horário simulado e páginas servidas com HTTP 200. Passou na primeira tentativa; depois revisamos o diff (só `partiu/web/`) e testamos no navegador.
 
 ## API (backend)
 

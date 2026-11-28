@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b57d0">
+  <meta name="description" content="Partiu: veja quando o seu ônibus do Rio chega, dê sinal ao motorista e ajude o CCO a entender o que o GPS não sabe.">
+  <title>Partiu — quando chega o seu ônibus</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚌</text></svg>">
+  <link rel="stylesheet" href="/static/estilo.css">
+  <!-- Leaflet via CDN (unpkg). O CSS carrega sem bloquear a renderização. -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
+</head>
+<body>
+  <!-- Topo fixo: marca, selo do horário simulado e velocidade do relógio (1x / 10x / 30x). -->
+  <header class="topo">
+    <div class="topo__dentro">
+      <div class="topo__linha">
+        <a class="marca" href="/"><span class="marca__logo" aria-hidden="true">🚌</span>Partiu <small>passageiro</small></a>
+        <div class="relogio-ctl" role="group" aria-label="Velocidade do relógio simulado">
+          <button type="button" class="btn-vel" data-vel="1" aria-pressed="false" title="Tempo real">1x</button>
+          <button type="button" class="btn-vel" data-vel="10" aria-pressed="false" title="Dez vezes mais rápido">10x</button>
+          <button type="button" class="btn-vel" data-vel="30" aria-pressed="false" title="Trinta vezes mais rápido">30x</button>
+          <button type="button" class="btn-reiniciar" data-reiniciar title="Voltar o relógio para o início do replay">↻ Reiniciar</button>
+        </div>
+      </div>
+      <div class="selo" role="status" aria-live="off">Replay de sábado real · horário simulado <span data-hora>--:--</span><span class="fim-replay" data-fim hidden>· fim do replay</span></div>
+      <div class="progresso" aria-hidden="true"><div class="progresso__barra" data-progresso></div></div>
+    </div>
+  </header>
+  <p class="status-global" data-status-global hidden></p>
+
+  <main>
+    <!-- Perguntas do agente: cartão em destaque, acima de tudo. -->
+    <div id="perguntas" aria-live="polite"></div>
+    <p id="status-perguntas" class="status" role="status"></p>
+
+    <!-- Avisos proativos da agenda (quando houver). -->
+    <div id="avisos-agenda" class="avisos-agenda" aria-live="polite"></div>
+
+    <!-- 1 e 2: linha, sentido e ponto. 3: mapa. -->
+    <section class="cartao" aria-labelledby="titulo-escolha">
+      <h2 id="titulo-escolha">Para onde você vai?</h2>
+      <p class="dica">Escolha a linha, o sentido e o ponto. Você também pode tocar no ponto no mapa.</p>
+
+      <label class="rotulo-campo" for="linha">Linha</label>
+      <select id="linha" class="campo">
+        <option value="">Carregando linhas…</option>
+      </select>
+
+      <div id="sentidos" class="sentidos chips" role="group" aria-label="Sentido da linha"></div>
+
+      <label class="rotulo-campo" for="ponto" id="lbl-ponto" hidden>Ponto de ônibus</label>
+      <select id="ponto" class="campo" hidden></select>
+
+      <div class="mapa-wrap">
+        <div id="mapa" role="application" aria-label="Mapa da linha com pontos e ônibus"></div>
+        <div id="mapa-aviso" class="mapa-aviso">Escolha uma linha para ver o mapa</div>
+      </div>
+      <div class="legenda" aria-hidden="true">
+        <span><i style="background:#0b57d0"></i> trajeto e pontos</span>
+        <span><i style="background:#e8710a; box-shadow:0 0 0 2px #1b1f24"></i> seu ponto</span>
+        <span>🚌 ônibus da linha agora</span>
+      </div>
+      <p id="status-linha" class="status" role="status"></p>
+    </section>
+
+    <!-- 4: previsão no ponto escolhido. -->
+    <section class="cartao" id="previsao-cartao" aria-labelledby="previsao-titulo" hidden>
+      <h2 id="previsao-titulo">Previsão · <span class="ponto-nome" id="ponto-nome"></span></h2>
+      <p class="esperando vazio" id="esperando"></p>
+      <ul id="previsao-lista" class="previsao"></ul>
+      <p class="atualizado" id="previsao-atualizado"></p>
+      <p id="status-previsao" class="status" role="status"></p>
+    </section>
+
+    <!-- 5: dar sinal ao motorista. -->
+    <section class="cartao" id="sinal-cartao" aria-labelledby="titulo-sinal" hidden>
+      <h2 id="titulo-sinal">Estou esperando</h2>
+      <p class="dica" id="sinal-dica">Avise o motorista que você está neste ponto. Ele vê quantas pessoas esperam, nunca quem.</p>
+      <div class="chips" id="acessibilidade" role="group" aria-label="Necessidades de acessibilidade (opcional)">
+        <button type="button" class="chip" data-acess="rampa" aria-pressed="false">♿ Preciso de rampa</button>
+        <button type="button" class="chip" data-acess="carrinho" aria-pressed="false">👶 Estou com carrinho de bebê</button>
+      </div>
+      <div id="sinal-acao"></div>
+      <p id="status-sinal" class="status" role="status"></p>
+    </section>
+
+    <!-- Opcional: agenda da semana. -->
+    <details class="cartao agenda" id="agenda">
+      <summary>Agenda da semana <small>· avisos para os dias em que você pega ônibus</small></summary>
+      <div class="agenda__corpo">
+        <p class="dica">Programe os dias e a hora em que você costuma pegar esta linha neste ponto. Perto da hora, o app avisa se algo mudou.</p>
+        <div class="chips" id="agenda-dias" role="group" aria-label="Dias da semana">
+          <button type="button" class="chip" data-dia="seg" aria-pressed="false">seg</button>
+          <button type="button" class="chip" data-dia="ter" aria-pressed="false">ter</button>
+          <button type="button" class="chip" data-dia="qua" aria-pressed="false">qua</button>
+          <button type="button" class="chip" data-dia="qui" aria-pressed="false">qui</button>
+          <button type="button" class="chip" data-dia="sex" aria-pressed="false">sex</button>
+          <button type="button" class="chip" data-dia="sab" aria-pressed="false">sáb</button>
+          <button type="button" class="chip" data-dia="dom" aria-pressed="false">dom</button>
+        </div>
+        <label class="rotulo-campo" for="agenda-hora">Hora</label>
+        <div class="campo-linha">
+          <input type="time" id="agenda-hora" value="07:40" step="60">
+          <button type="button" class="btn btn-secundario" id="agenda-salvar">Salvar</button>
+        </div>
+        <ul id="agenda-lista" class="previsao"></ul>
+        <p class="progresso-agenda" id="agenda-progresso"></p>
+        <p id="status-agenda" class="status" role="status"></p>
+      </div>
+    </details>
+
+    <!-- 7: link discreto para o painel do CCO. -->
+    <footer class="rodape">
+      Operação: <a href="/static/cco.html">painel do CCO</a> · <a href="/static/motorista.html">tela do motorista</a>
+    </footer>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/static/app.js"></script>
+  <script src="/static/passageiro.js"></script>
+</body>
+</html>
