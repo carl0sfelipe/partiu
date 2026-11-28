@@ -21,7 +21,7 @@ done
 # 3. endpoints: procura em cada página e nos .js que ela carrega
 codigo_da_pagina() {
   local pag="$DIR/$1"; cat "$pag"
-  grep -oE 'src="[^"]+\.js"' "$pag" | sed -E 's/src="([^"]+)"/\1/' | while read -r s; do
+  grep -oE 'src="[^"]+\.js(\?[^"]*)?"' "$pag" | sed -E 's/src="([^"?]+)(\?[^"]*)?"/\1/' | while read -r s; do
     local nome; nome="$(basename "$s")"; [ -f "$DIR/$nome" ] && cat "$DIR/$nome"
   done
 }
