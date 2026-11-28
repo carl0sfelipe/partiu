@@ -1189,3 +1189,4 @@ textarea.campo{resize:vertical;min-height:96px}
 .proposta-txt{margin:0;font-size:14px}
 .proposta-ops{margin:4px 0 8px;font-size:12px;color:var(--muted)}
 .palco-cenas label{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--sans);margin-left:6px;cursor:pointer}
+.btn-dev{border:1px dashed var(--coral);background:var(--coral-soft);color:var(--coral-ink);border-radius:999px;padding:6px 12px;font:600 12px var(--sans);cursor:pointer;white-space:nowrap}

@@ -87,6 +87,12 @@
     var r = el.getBoundingClientRect(), rc = c.getBoundingClientRect();
     c.scrollTo({ top: c.scrollTop + (r.top - rc.top) - (c.clientHeight - r.height) / 2, behavior: 'smooth' });
   }
+  // Leva a tela de dentro do iframe para o topo (ex.: depois do embarque, o cartão "a bordo" fica lá em cima).
+  function topo(onde) {
+    var d = doc(onde); if (!d) return;
+    d.querySelectorAll('.app-body, .nav-folha, .screen').forEach(function (c) { try { c.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { c.scrollTop = 0; } });
+    try { d.defaultView.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* ignora */ }
+  }
   // Auto-scroll: leva a página até a tela do passo e, dentro dela, até o elemento onde a coisa acontece.
   function rolar(onde, seletor) {
     if (!seletor) return;
@@ -193,6 +199,7 @@
       if (!ativo(tk)) return;
       Relogio.irPara(m(29.2), 1);
       recarregar(tela('motorista'), SRC_CABINE + '&v=D53534');
+      topo('operacao');
       passo('10:49 · chuva forte: o ônibus anda devagar demais <b>dentro de Acari</b>. “Possível alagamento” na cabine e no CCO. Quem está no ponto também pode <b>relatar</b>.', 'motorista');
       await pausa(4000);
       await mostrarToque('passageiro', '[data-relato="alagamento"]', 2500);
@@ -216,6 +223,7 @@
       if (!ativo(tk)) return;
       if (!pronto) throw new Error('o app de quem espera não carregou');
 
+      ['passageiro', 'motorista', 'operacao'].forEach(topo);
       if (cenaAtual === 'passou') {
         passo('10:38 · ponto <b>' + esc(nome) + '</b>. Ela toca em <b>“Tô aqui”</b>: a cabine recebe só a contagem.', 'passageiro');
         await mostrarToque('passageiro', '[data-enviar]', 2500);
@@ -229,6 +237,7 @@
         passo('10:42 · o ônibus <b>passa direto</b> pelo ponto. O GPS vê a passagem, não a porta.', 'motorista');
         await pausa(3500);
         if (!ativo(tk)) return;
+        topo('operacao');
         passo('No CCO chega o alerta <b>“Passou direto”</b>. A IA sugere perguntar a quem esperava; <b>o operador aprova</b>.', 'operacao');
         var prop = await esperar(tk, function () { return doc('operacao') && doc('operacao').querySelector('[data-perguntar]'); }, 25000, 500);
         if (prop) {
@@ -244,7 +253,9 @@
           var r = doc('passageiro').querySelector('[data-responder][data-texto^="Passou direto"]') || doc('passageiro').querySelector('[data-responder]');
           if (r && ativo(tk)) r.click();
         }
-        await pausa(2500);
+        await pausa(900);
+        rolar('passageiro', '#perguntas');
+        await pausa(1800);
         if (!ativo(tk)) return;
         passo('A resposta volta ao alerta e reforça a triagem. <b>Um humano</b> decide se vira aviso público.', 'operacao');
         await pausa(1200);
@@ -261,16 +272,21 @@
         Relogio.irPara(m(32.6), 1);
         passo('10:52 · o ônibus <b>para</b>. Ela entra e <b>paga com Jaé</b>: o toque prova que ele parou e mede a espera real.', 'passageiro');
         await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-jae]'); }, 15000, 500);
+        var vb = null;
+        try { vb = ((await api(consulta('/api/previsao', { servico: DEMO.servico, stop_id: DEMO.stop_id, t: Relogio.t() }))).proximos || [])[0]; } catch (e) { /* segue */ }
         await mostrarToque('passageiro', '[data-jae]', 2500);
         var jb = doc('passageiro') && doc('passageiro').querySelector('[data-jae]');
         if (jb && ativo(tk)) jb.click();
-        await pausa(2000);
+        await pausa(1200);
+        topo('passageiro');
+        await pausa(800);
         if (!ativo(tk)) return;
         passo('O app vira <b>“você está a bordo”</b>: destino, próximas paradas e chegada. O sinal sai da cabine.', 'passageiro');
-        rolar('passageiro', '#chegada, #sinal-acao');
+        topo('passageiro');
         await pausa(6000);
         if (!ativo(tk)) return;
-        passo('A cabine ganha a <b>lotação estimada</b> pelos toques do Jaé.', 'motorista');
+        if (vb) recarregar(tela('motorista'), SRC_CABINE + '&v=' + encodeURIComponent(vb.id_veiculo));   // a cabine do ônibus em que ela entrou
+        passo('Na cabine do ônibus em que ela entrou: o ponto zera e a <b>lotação estimada</b> sobe com o toque do Jaé.', 'motorista');
         await pausa(4000);
         if (!ativo(tk)) return;
         passo('No CCO, <b>“O que o cartão diz”</b>: embarques, espera real, lotação e demanda por ponto. Sem identidade.', 'operacao');
@@ -300,5 +316,21 @@
   P.iniciarPagina(async function () {
     pintar();
     botao.hidden = true;
+  });
+})();
+
+// Botão de desenvolvimento: limpa o estado do navegador (relógio, sinal, seleção, chuva) e recarrega sem cache.
+(function () {
+  var b = document.querySelector('[data-dev-reset]');
+  if (!b) return;
+  b.addEventListener('click', async function () {
+    try {
+      var s = JSON.parse(localStorage.getItem('partiu.sinal') || 'null');
+      if (s && s.id) await fetch('/api/sinais/' + s.id + '?sessao=' + encodeURIComponent(localStorage.getItem('partiu.sessao') || ''), { method: 'DELETE' });
+    } catch (e) { /* segue */ }
+    try { Object.keys(localStorage).filter(function (k) { return k.indexOf('partiu.') === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* segue */ }
+    try { sessionStorage.clear(); } catch (e) { /* segue */ }
+    try { if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } } catch (e) { /* segue */ }
+    location.replace(location.pathname + '?r=' + Date.now());
   });
 })();
