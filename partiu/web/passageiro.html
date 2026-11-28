@@ -10,7 +10,7 @@
 <!-- Leaflet via CDN (unpkg), sem build nem framework. -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="/static/estilo.css?v=21">
+<link rel="stylesheet" href="/static/estilo.css?v=22">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -195,6 +195,18 @@
               <p class="status" id="status-previsao" role="status"></p>
             </article>
 
+            <!-- Iniciativa do passageiro: contar o que vê, sem esperar a IA perguntar. -->
+            <section class="relatar" id="relatar" hidden aria-labelledby="relatar-tit">
+              <p class="eyebrow" id="relatar-tit"><span class="bar" aria-hidden="true"></span>viu algo? conte pra operação</p>
+              <div class="chips" role="group" aria-label="Relatar">
+                <button type="button" class="chip" data-relato="chuva">🌧 Chuva forte</button>
+                <button type="button" class="chip" data-relato="alagamento">🌊 Alagamento</button>
+                <button type="button" class="chip" data-relato="lotado">🧍 Ônibus lotado</button>
+                <button type="button" class="chip" data-relato="nao_parou">🚫 Não parou</button>
+              </div>
+              <p class="tiny">Vai para o CCO como relato, sem o seu nome. Um humano decide se vira aviso.</p>
+            </section>
+
             <!-- Recado da operação: só o que um operador do CCO aceitou ou ajustou. Lista vazia → nada. -->
             <div class="avisos" id="avisos" aria-live="polite"></div>
             <div class="avisos" id="avisos-agenda" aria-live="polite"></div>
@@ -223,17 +235,6 @@
 
             <!-- 6: perguntas do agente (o que só quem está no ponto viu). -->
             <div id="perguntas" aria-live="polite"></div>
-            <!-- Iniciativa do passageiro: contar o que vê, sem esperar a IA perguntar. -->
-            <section class="relatar" id="relatar" hidden aria-labelledby="relatar-tit">
-              <p class="eyebrow" id="relatar-tit"><span class="bar" aria-hidden="true"></span>viu algo? conte pra operação</p>
-              <div class="chips" role="group" aria-label="Relatar">
-                <button type="button" class="chip" data-relato="chuva">🌧 Chuva forte</button>
-                <button type="button" class="chip" data-relato="alagamento">🌊 Alagamento</button>
-                <button type="button" class="chip" data-relato="lotado">🧍 Ônibus lotado</button>
-                <button type="button" class="chip" data-relato="nao_parou">🚫 Não parou</button>
-              </div>
-              <p class="tiny">Vai para o CCO como relato, sem o seu nome. Um humano decide se vira aviso.</p>
-            </section>
             <p class="status" id="status-perguntas" role="status"></p>
 
             <!-- Depois dele: os próximos ônibus, com janelas cada vez mais largas. -->
@@ -295,7 +296,7 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/static/app.js?v=21"></script>
-<script src="/static/passageiro.js?v=21"></script>
+<script src="/static/app.js?v=22"></script>
+<script src="/static/passageiro.js?v=22"></script>
 </body>
 </html>

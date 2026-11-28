@@ -192,12 +192,23 @@
     pagina.classList.add('palco-demo-on');
     var inicio = Relogio.cfg.inicio;
     var m = function (min) { return inicio + min * 60; };
-    var n = 0, total = cenaAtual === 'passou' ? 6 : 5;
-    if (comChuva) total += 1;
+    var n = 0, total = cenaAtual === 'passou' ? 7 : 6;
+    if (comChuva) total += cenaAtual === 'passou' ? 1 : 2;
     function passo(texto, onde) { n += 1; demo.passo = n; elN.textContent = n + '/' + total; elTexto.innerHTML = texto; barra.hidden = false; foco(onde); }
+    // A espera de verdade: o relógio corre (30×, e 10× no último minuto) e o app mostra a janela encolhendo.
+    async function aproximar(minAlvo) {
+      var alvo = m(minAlvo);
+      rolar('passageiro', '#chegada');
+      Relogio.definirVelocidade(30);
+      await esperar(tk, function () { return Relogio.t() >= alvo - 70; }, 60000, 250, true);
+      if (!ativo(tk)) return;
+      Relogio.definirVelocidade(10);
+      await esperar(tk, function () { return Relogio.t() >= alvo; }, 30000, 250, true);
+      Relogio.irPara(alvo, 1);
+    }
     async function alagamento() {
       if (!ativo(tk)) return;
-      Relogio.irPara(m(29.2), 1);
+      if (Relogio.t() < m(29.2)) Relogio.irPara(m(29.2), 1);
       recarregar(tela('motorista'), SRC_CABINE + '&v=D53534');
       topo('operacao');
       passo('10:49 · chuva forte: o ônibus anda devagar demais <b>dentro de Acari</b>. “Possível alagamento” na cabine e no CCO. Quem está no ponto também pode <b>relatar</b>.', 'motorista');
@@ -233,8 +244,10 @@
         passo('Na cabine do ônibus que vem, o ponto acende com <b>1 esperando</b>.', 'motorista');
         await pausa(4000);
         if (!ativo(tk)) return;
-        Relogio.irPara(m(22.6), 1);
-        passo('10:42 · o ônibus <b>passa direto</b> pelo ponto. O GPS vê a passagem, não a porta.', 'motorista');
+        passo('Ela espera. A janela encolhe enquanto o ônibus se aproxima… <b>ele vai parar?</b>', 'passageiro');
+        await aproximar(22.6);
+        if (!ativo(tk)) return;
+        passo('10:42 · <b>não parou</b>: o ônibus passa direto pelo ponto. O GPS vê a passagem, não a porta.', 'motorista');
         await pausa(3500);
         if (!ativo(tk)) return;
         topo('operacao');
@@ -267,10 +280,12 @@
         if (!ativo(tk)) return;
         await clicarTogAqui(tk);
         await pausa(2500);
-        if (comChuva) await alagamento();
+        passo('Ela espera. A janela encolhe enquanto o ônibus se aproxima… <b>ele vai parar?</b>', 'passageiro');
+        if (comChuva) { await aproximar(29.2); await alagamento(); passo('A chuva atrasa o ônibus. A janela dela <b>se ajusta</b>… ele vai parar?', 'passageiro'); }
         if (!ativo(tk)) return;
-        Relogio.irPara(m(32.6), 1);
-        passo('10:52 · o ônibus <b>para</b>. Ela entra e <b>paga com Jaé</b>: o toque prova que ele parou e mede a espera real.', 'passageiro');
+        await aproximar(32.6);
+        if (!ativo(tk)) return;
+        passo('10:52 · <b>parou!</b> Ela entra e <b>paga com Jaé</b>: o toque prova que ele parou e mede a espera real.', 'passageiro');
         await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-jae]'); }, 15000, 500);
         var vb = null;
         try { vb = ((await api(consulta('/api/previsao', { servico: DEMO.servico, stop_id: DEMO.stop_id, t: Relogio.t() }))).proximos || [])[0]; } catch (e) { /* segue */ }
