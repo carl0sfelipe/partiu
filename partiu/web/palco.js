@@ -60,11 +60,35 @@
     pagina.setAttribute('data-foco', nome);
     if (getComputedStyle($('.palco-abas')).display !== 'none') trocarAba(nome);
   }
+  // Auto-scroll: leva a página até a tela do passo e, dentro dela, até o elemento onde a coisa acontece.
+  function rolar(onde, seletor) {
+    var f = tela(onde);
+    if (f) try { f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { /* ignora */ }
+    if (!seletor) return;
+    var tentativas = 0;
+    (function vai() {
+      var d = doc(onde), el = null;
+      if (d) seletor.split(',').some(function (s) { el = d.querySelector(s.trim()); return el && el.offsetParent !== null; });
+      if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); } }
+      if (++tentativas < 4) setTimeout(vai, 1200);   // o conteúdo é redesenhado a cada ciclo: insiste um pouco
+    })();
+  }
+  var ALVO = {
+    1: ['passageiro', '#chegada'],
+    2: ['passageiro', '#here-card'],
+    3: ['motorista', null],
+    4: ['passageiro', '#perguntas .q-card, #perguntas > *'],
+    5: ['operacao', '.op-panel:not([hidden]) > *, .op-tabs'],
+    6: ['motorista', null],
+    7: ['operacao', '.op-panel:not([hidden]) > *']
+  };
   function legenda(n, texto, onde) {
     elN.textContent = n + '/' + TOTAL;
     elTexto.innerHTML = texto;
     barra.hidden = false;
     foco(onde);
+    var a = ALVO[n];
+    if (a) rolar(a[0], a[1]);
   }
   function encerrar(rotulo) {
     demo.rodando = false;
