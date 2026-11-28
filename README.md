@@ -1,10 +1,12 @@
 # Partiu
 
+**Time:** 42 Legacy · **Integrantes:** Carlos Felipe e Daniel Vargas
+
+
 App do passageiro com agente para o ônibus do Rio: diz quando o ônibus chega, deixa o passageiro dar sinal pelo celular e pergunta só o que o GPS não vê. O que o passageiro responde vira alerta para o operador do CCO e dado de planejamento para a SMTR.
 
 - **Trilha:** Prefeitura do Rio, Desafio 10 (Monitor Inteligente da Mobilidade)
 - **Domínio:** partiu.casa
-- **Time e integrantes:** a preencher
 
 > Em construção durante o Builders Day Rio, 28/11/2026. Este README será completado com problema, arquitetura, deploy e exemplo para o jurado.
 
