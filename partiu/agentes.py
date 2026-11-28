@@ -53,7 +53,8 @@ Sobre o GPS: os registros chegam a cada 10 a 30 segundos, então a velocidade "n
 é uma média entre dois registros. Uma parada de 15 a 20 segundos para embarque cabe entre eles e não
 aparece. Velocidade alta perto do ponto torna "passou direto" provável, mas não prova: para virar falha
 de atendimento, é preciso a confirmação de quem estava no ponto.
-Use as ferramentas para conferir o evento antes de decidir. Termine chamando `perguntar` ou
+Horários: os dados vêm em UTC (terminam em Z). O passageiro vive no horário do Rio, UTC−3: 13:50Z é 10h50.
+Se citar um horário na pergunta, converta. Use as ferramentas para conferir o evento antes de decidir. Termine chamando `perguntar` ou
 `nao_perguntar`, e depois responda com uma frase dizendo o que decidiu e por quê."""
 
 
@@ -239,6 +240,7 @@ Avalie:
 - justificativa: uma ou duas frases citando a evidência.
 Resposta de passageiro presente no local pesa mais que a regra. "Não vi" não confirma nada.
 "possivel_alagamento" só vira aviso público com confirmação de passageiro a bordo; diga "possível", nunca afirme.
+Se a recomendação for "nao_avisar", use nivel_comunicacao "nenhum"; se for "avisar", use um dos outros dois.
 Comboio sozinho raramente muda a espera do passageiro; buraco de intervalo muda.
 "Passou direto" confirmado por passageiro é falha de atendimento: avise o CCO, não o público."""
 
