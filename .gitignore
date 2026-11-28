@@ -5,3 +5,5 @@ __pycache__/
 .DS_Store
 /saidas/tmp/
 .env
+/dados/
+*.db

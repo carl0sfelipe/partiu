@@ -9,7 +9,7 @@ import numpy as np
 
 LAT0 = -22.9
 KX = 111320 * np.cos(np.radians(LAT0)); KY = 110540
-CACHE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".cache")
+CACHE = os.environ.get("PARTIU_CACHE", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".cache"))
 
 
 def xy(lat, lon):

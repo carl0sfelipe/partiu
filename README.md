@@ -50,3 +50,34 @@ Entregas: [saidas/previsoes-caso-principal.csv](saidas/previsoes-caso-principal.
 - Dados, GTFS e scripts da organização do Builders Day (pasta `mobilidade/`). As funções de projeção no traçado e leitura do GPS em `partiu/gtfs.py` foram adaptadas de `mobilidade/scripts/chegadas_observadas.py`, e a validação usa `mobilidade/scripts/avaliar_previsao.py`.
 - Bibliotecas: numpy, FastAPI, Uvicorn.
 - Fonte dos dados: SMTR, Prefeitura do Rio de Janeiro.
+
+## API (backend)
+
+Replay de um sábado real de GPS (21/11/2026, 10h20 às 11h30). O relógio é do cliente: cada chamada manda o instante simulado `t` (epoch UTC), e o servidor só usa o que estava disponível naquele instante. Documentação interativa em `/docs`.
+
+| Endpoint | O que faz |
+| --- | --- |
+| `GET /api/relogio` | Janela do replay |
+| `GET /api/linhas` | Linhas do replay |
+| `GET /api/linhas/{servico}` | Sentidos, pontos e traçado para o mapa |
+| `GET /api/linhas/{servico}/veiculos?t=` | Ônibus da linha no instante |
+| `GET /api/previsao?servico=&stop_id=&t=` | Próximos ônibus no ponto, com faixa de chegada e pessoas esperando |
+| `POST /api/sinais` | Passageiro dá sinal: `{sessao, servico, stop_id, t, acessibilidade?}` |
+| `DELETE /api/sinais/{id}?sessao=` | Cancela o sinal |
+| `GET /api/motorista/{id_veiculo}?t=` | Próximos pontos e quantas pessoas esperam em cada um |
+
+```bash
+.venv/bin/uvicorn partiu.servidor:app --port 8000
+```
+
+### Deploy (VPS com Docker)
+
+```bash
+./scripts/prepara_dados.sh ../mobilidade
+```
+
+```bash
+DOMINIO=partiu.casa docker compose up -d --build
+```
+
+O Caddy emite o HTTPS sozinho quando o DNS de `partiu.casa` aponta para o VPS.

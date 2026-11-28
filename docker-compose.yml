@@ -1,0 +1,21 @@
+# No VPS: ./scripts/prepara_dados.sh (ou copie a pasta dados/), depois: docker compose up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - ./dados:/dados:ro
+      - estado:/estado
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMINIO: ${DOMINIO:-partiu.casa}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: [app]
+volumes:
+  estado:
+  caddy:
