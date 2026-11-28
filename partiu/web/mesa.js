@@ -130,6 +130,42 @@
     desenhar(ultimos.slice(0, 25), jaeCache).catch(function (e) { console.error(e); });
   }
   document.addEventListener('partiu:alertas', function (ev) { atualizar(ev.detail); });
+
+  // ---------------------------------------------------------------- planejamento da semana (destaque)
+  var ACOES = { aumentar: 'Reforçar', criar: 'Criar viagem', reduzir: 'Voltar ao mínimo' };
+  async function carregarPlano(ia) {
+    var q = function (k) { return document.querySelector('[data-plan="' + k + '"]'); };
+    try {
+      var d = await api(consulta('/api/planejamento-semana', { dia: 'util', ia: ia ? 'true' : 'false' }));
+      var pend = (d.recomendacoes || []).filter(function (r) { return !r.decisao; });
+      contar(q('pend'), pend.length); contar(q('pend2'), pend.length);
+      contar(q('viagens'), Math.round(pend.reduce(function (s, r) { return s + Math.max(0, r.delta); }, 0)));
+      contar(q('pessoas'), d.passageiros_com_agenda || 0);
+      if (ia || !q('resumo').getAttribute('data-ia')) {
+        q('resumo').textContent = d.resumo || '';
+        if (ia && d.modelo_resumo) q('resumo').setAttribute('data-ia', d.modelo_resumo);
+      }
+      q('recs').innerHTML = pend.slice(0, 3).map(function (r) {
+        return '<article class="plan-rec">' +
+          '<div class="plan-rec-top"><b>Linha ' + esc(r.servico) + ' · ' + r.hora + 'h</b><span class="plan-acao">' + esc(ACOES[r.acao] || r.acao) + '</span></div>' +
+          '<div class="plan-barra"><span class="min" style="flex:' + r.minimo_legal + '">' + r.minimo_legal + ' mínimo</span>' +
+          (r.delta > 0 ? '<span class="extra" style="flex:' + r.delta + '">+' + r.delta + '</span>' : '') + '</div>' +
+          '<p>' + esc(r.motivo) + '</p>' +
+          '<div class="fila-acoes"><button type="button" class="btn btn-primario" data-plan-dec="aceitou" data-k="' + esc(r.chave) + '">Aceitar</button>' +
+          '<button type="button" class="btn btn-secundario" data-plan-dec="rejeitou" data-k="' + esc(r.chave) + '">Rejeitar</button></div></article>';
+      }).join('') || '<p class="fila-vazia">Tudo decidido para os dias úteis. ✓</p>';
+    } catch (e) { q('resumo').textContent = 'Planejamento indisponível: ' + e.message; }
+  }
+  document.querySelector('[data-plan="recs"]').addEventListener('click', async function (ev) {
+    var b = ev.target.closest('[data-plan-dec]'); if (!b) return;
+    b.disabled = true;
+    try {
+      await api('/api/planejamento-semana/decisao', { metodo: 'POST', corpo: { chave: b.getAttribute('data-k'), decisao: b.getAttribute('data-plan-dec') } });
+      P.toast(b.getAttribute('data-plan-dec') === 'aceitou' ? 'Reforço aceito e registrado.' : 'Recomendação rejeitada e registrada.');
+      carregarPlano(false);
+    } catch (e) { P.toast(e.message); b.disabled = false; }
+  });
+  carregarPlano(false).then(function () { carregarPlano(true); });   // números na hora; o resumo da IA chega depois
   (async function () {
     while (!Relogio.cfg) await new Promise(function (r) { setTimeout(r, 300); });
     iniciarMapa();

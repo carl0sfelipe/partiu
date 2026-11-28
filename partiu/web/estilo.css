@@ -1260,3 +1260,29 @@ textarea.campo{resize:vertical;min-height:96px}
 .nav-mapa .nav-pin{transform:translate(-50%,-50%) rotate(calc(-1 * var(--rot,0deg)))}
 .nav-mapa .leaflet-tooltip{transform:rotate(calc(-1 * var(--rot,0deg)))}
 .nav-mapa .leaflet-control-container{display:none}
+/* ---------- planejamento da semana em destaque na mesa ---------- */
+.mesa-plan{margin:14px 0;padding:16px;border-radius:18px;background:var(--ink);color:var(--paper)}
+.mesa-plan .eyebrow{color:var(--lime)}
+.mesa-plan h2{margin:4px 0 0;font-size:22px;line-height:1.15}
+.mesa-plan .hl{background:none;color:var(--lime)}
+.plan-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.plan-kpis{display:flex;gap:10px}
+.plan-kpis div{background:rgba(255,252,244,.07);border:1px solid var(--line-dark);border-radius:12px;padding:8px 12px;min-width:110px}
+.plan-kpis b{display:block;font-size:26px;line-height:1;color:var(--lime)}
+.plan-kpis span{font-size:11px;color:var(--teal-muted)}
+.plan-resumo{margin:12px 0;font-size:13.5px;line-height:1.45;color:var(--teal-muted);border-left:3px solid var(--lime);padding-left:10px}
+.plan-resumo[data-ia]::before{content:"IA · ";color:var(--lime);font-weight:700}
+.plan-recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:10px}
+.plan-rec{background:var(--paper);color:var(--ink);border-radius:14px;padding:12px}
+.plan-rec-top{display:flex;justify-content:space-between;align-items:baseline}
+.plan-acao{font-family:var(--mono);font-size:10.5px;text-transform:uppercase;background:var(--lime);padding:2px 6px;border-radius:6px}
+.plan-barra{display:flex;gap:2px;margin:8px 0 6px;height:20px;font:700 10.5px var(--mono)}
+.plan-barra span{display:flex;align-items:center;justify-content:center;border-radius:5px;white-space:nowrap;overflow:hidden}
+.plan-barra .min{background:var(--sand2);color:var(--muted)}
+.plan-barra .extra{background:#00A859;color:#fff}
+.plan-rec p{margin:0;font-size:12px;color:var(--muted);line-height:1.35}
+.mesa-plan .text-btn{color:var(--lime)}
+.mesa-kpis{grid-template-columns:repeat(4,1fr)}
+.kpi-plan{background:#00A859;border-color:#00A859;color:#fff;text-decoration:none}
+.kpi-plan b{color:#fff}.kpi-plan span{color:rgba(255,255,255,.85)}
+@media (max-width:760px){.mesa-kpis{grid-template-columns:repeat(2,1fr)}}

@@ -8,7 +8,7 @@
 <meta name="description" content="Partiu — painel do operador do CCO: alertas do detector, triagem da IA e decisão humana. Nada vai ao ar sozinho. Replay de um sábado real com horário simulado.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23062E2B'/%3E%3Cpath d='M16 47C23 33 24 17 47 17' fill='none' stroke='%23DDF45B' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='47' r='6' fill='%23FFC94A'/%3E%3Ccircle cx='47' cy='17' r='6' fill='%23FFFCF4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="/static/estilo.css?v=32">
+<link rel="stylesheet" href="/static/estilo.css?v=34">
 </head>
 <body class="monitor">
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -111,6 +111,7 @@
                 <div class="kpi kpi-alerta"><b data-kpi="decidir">0</b><span>precisam de você agora</span></div>
                 <div class="kpi"><b data-kpi="esperando">0</b><span>pessoas com “Tô aqui” agora</span></div>
                 <div class="kpi"><b data-kpi="jae">0</b><span>embarques Jaé na última hora</span></div>
+                <a class="kpi kpi-plan" href="#plan-tit"><b data-plan="pend2">—</b><span>reforços sugeridos na semana ↓</span></a>
               </div>
               <div class="mesa-grade">
                 <div class="mesa-mapa-wrap">
@@ -122,6 +123,24 @@
                   <div id="mesa-fila"></div>
                 </div>
               </div>
+            </section>
+
+            <!-- PLANEJAMENTO DA SEMANA em destaque: as recomendações da IA decididas aqui mesmo, num clique. -->
+            <section class="mesa-plan" aria-labelledby="plan-tit">
+              <div class="plan-head">
+                <div>
+                  <p class="eyebrow"><span class="bar" aria-hidden="true"></span>planejamento da semana · dias úteis</p>
+                  <h2 id="plan-tit">Onde reforçar a frota <span class="hl">acima do mínimo legal</span></h2>
+                </div>
+                <div class="plan-kpis">
+                  <div><b data-plan="pend">—</b><span>reforços sugeridos</span></div>
+                  <div><b data-plan="viagens">—</b><span>viagens extras pedidas</span></div>
+                  <div><b data-plan="pessoas">—</b><span>passageiros com agenda</span></div>
+                </div>
+              </div>
+              <p class="plan-resumo" data-plan="resumo">Carregando o resumo da IA…</p>
+              <div class="plan-recs" data-plan="recs"></div>
+              <a class="text-btn" href="/static/planejamento.html" target="_top">ver o planejamento completo (mapa de calor, sábado e domingo) →</a>
             </section>
 
             <details class="ver-tudo">
@@ -219,8 +238,8 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="/static/app.js?v=32"></script>
-<script src="/static/cco.js?v=32"></script>
-<script src="/static/mesa.js?v=32"></script>
+<script src="/static/app.js?v=34"></script>
+<script src="/static/cco.js?v=34"></script>
+<script src="/static/mesa.js?v=34"></script>
 </body>
 </html>
