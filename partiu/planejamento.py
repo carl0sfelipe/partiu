@@ -150,7 +150,11 @@ def progresso(sessao: str):
         viagens = c.execute("select count(*) from agenda where sessao=?", (sessao,)).fetchone()[0]
     nivel = "Sentinela" if confirmadas >= 3 else "Colaborador" if resp >= 1 else "Iniciante"
     return {"sinais": sinais, "respostas": resp, "respostas_confirmadas": confirmadas, "viagens_na_agenda": viagens,
-            "nivel": nivel, "creditos_jae": {"pendente": resp - confirmadas, "confirmado": confirmadas,
+            "nivel": nivel,
+            # pontos: resposta à IA vale 10 quando a operação valida (aceita/ajusta); sinal "tô aqui" vale 2 na hora
+            "pontos": {"confirmados": confirmadas * 10 + sinais * 2, "pendentes": (resp - confirmadas) * 10,
+                       "por_resposta": 10, "por_sinal": 2},
+            "creditos_jae": {"pendente": resp - confirmadas, "confirmado": confirmadas,
                                              "aviso": "Simulado. Integração com o Jaé é proposta, não existe hoje."}}
 
 

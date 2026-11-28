@@ -81,12 +81,13 @@ def a_bordo(id_veiculo, t):
                          (id_veiculo, t, t - DURACAO_MEDIA_VIAGEM)).fetchone()[0]
 
 
-def parou_com_jae(e, t):
+def parou_com_jae(e, t, sessao=None):
     """Um toque do app nesse ônibus, nesse ponto, perto da hora: o ônibus parou. O 'passou direto' cai."""
     if e.get("tipo") != "passou_direto" or not e.get("stop_id"): return False
     with S.db() as c:
-        return bool(c.execute("""select 1 from embarques where simulado=0 and id_veiculo=? and stop_id=?
-                                 and t_sim<=? and t_sim>?""", (e["id_veiculo"], e["stop_id"], t, t - JANELA_REFUTA)).fetchone())
+        # só o toque da própria pessoa conta: replays repetidos da demo não podem calar a pergunta de outra sessão
+        return bool(c.execute("""select 1 from embarques where simulado=0 and sessao=? and id_veiculo=? and stop_id=?
+                                 and t_sim<=? and t_sim>?""", (sessao, e["id_veiculo"], e["stop_id"], t, t - JANELA_REFUTA)).fetchone())
 
 
 def _nomes(servico):

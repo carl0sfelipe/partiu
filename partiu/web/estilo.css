@@ -1144,3 +1144,25 @@ textarea.campo{resize:vertical;min-height:96px}
 }
 @media (max-width:600px){.palco-hora-txt{display:none}}
 @media (max-width:600px){.palco-topo{position:relative}.palco-topo [data-demo]{position:absolute;right:12px;top:7px}}
+
+/* ---------- notificação da IA (fixa no topo do app) ---------- */
+#perguntas.notif-on{position:sticky;top:6px;z-index:45;margin-bottom:12px;border-radius:var(--r-lg);box-shadow:0 18px 40px rgba(6,46,43,.28);animation:notifEntra .35s ease-out}
+@keyframes notifEntra{from{transform:translateY(-14px);opacity:0}}
+.notif-head{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:var(--r-lg) var(--r-lg) 0 0;background:var(--coral);color:#fff;font:700 13px var(--sans)}
+.notif-sino{animation:sino 1.2s ease-in-out infinite;transform-origin:50% 0}
+@keyframes sino{0%,60%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(6deg)}}
+#perguntas.notif-on .question:first-of-type{border-top-left-radius:0;border-top-right-radius:0;margin-top:0}
+
+/* ---------- pontos ---------- */
+.pontos-card{display:flex;gap:12px;align-items:center;margin-top:12px;padding:12px;border-radius:14px;background:var(--lime);color:var(--ink)}
+.pontos-mais{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;background:var(--ink);color:var(--lime);font:800 20px var(--sans)}
+.pontos-card b{display:block;font-size:14px}
+.pontos-card small{display:block;font-size:12px;opacity:.8;margin-top:2px}
+
+/* ---------- a bordo ---------- */
+.a-bordo .arrival-big span:first-child{font-size:76px}
+.a-bordo-prox{margin:10px 0 0;color:var(--teal-muted);font-size:14px}
+.a-bordo-prox b{color:var(--paper)}
+.a-bordo-lbl{color:var(--teal-muted)!important;margin-top:12px}
+.a-bordo .campo{background:var(--deep);color:var(--paper);border-color:var(--line-dark)}
+.a-bordo-lot{font-size:12.5px;color:var(--teal-muted);margin:10px 0}

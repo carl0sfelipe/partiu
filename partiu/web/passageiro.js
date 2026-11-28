@@ -632,6 +632,65 @@
       if (btn) btn.disabled = false;
     }
   }
+  // ---------------------------------------------------------------- a bordo: foco no destino
+  var aBordo = document.createElement('article');
+  aBordo.className = 'arrival a-bordo'; aBordo.hidden = true;
+  el.chegada.parentNode.insertBefore(aBordo, el.chegada);
+  aBordo.addEventListener('change', function (ev) {
+    if (ev.target.id === 'destino') { estado.embarque.destino = ev.target.value || null; atualizarViagem(); }
+  });
+  aBordo.addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-desci]')) {
+      estado.embarque = null; aBordo.hidden = true; el.chegada.hidden = false;
+      renderSinal(); atualizarPrevisao(); toast('Boa viagem! Até a próxima.');
+    }
+  });
+  function pontosDoSentido() { return (estado.sentido && estado.sentido.pontos) || []; }
+  async function atualizarViagem() {
+    var m = estado.embarque; if (!m) return;
+    el.chegada.hidden = true; aBordo.hidden = false;
+    var pts = pontosDoSentido(), t = Relogio.t();
+    var iOrig = pts.findIndex(function (p) { return p.stop_id === m.stop_id; });
+    var futuros = pts.slice(iOrig + 1);
+    var info = null, prox = null;
+    try {
+      var d = await api(consulta('/api/motorista/' + encodeURIComponent(m.id_veiculo), { t: t }));
+      prox = (d.proximos_pontos || [])[0] || null;
+      m.a_bordo_estimado = d.a_bordo_estimado; m.lotacao_pct = d.lotacao_pct;
+      if (m.destino) {
+        var hit = (d.proximos_pontos || []).filter(function (p) { return p.stop_id === m.destino; })[0];
+        if (hit) info = hit.chegada;
+        if (!info) {
+          var pv = await api(consulta('/api/previsao', { servico: estado.servico, stop_id: m.destino, t: t }));
+          var meu = (pv.proximos || []).filter(function (p) { return p.id_veiculo === m.id_veiculo; })[0];
+          if (meu) info = meu.chegada;
+        }
+      }
+    } catch (e) { /* mantém o último */ }
+    var iProx = prox ? pts.findIndex(function (p) { return p.stop_id === prox.stop_id; }) : -1;
+    var iDest = m.destino ? pts.findIndex(function (p) { return p.stop_id === m.destino; }) : -1;
+    if (iProx < 0 || iProx <= iOrig) iProx = iOrig + 1;   // ainda saindo do ponto de embarque
+    var faltam = iDest >= 0 ? Math.max(0, iDest - iProx + 1) : null;
+    var minutos = info ? Math.max(0, Math.round((info - t) / 60)) : null;
+    var chegou = iDest >= 0 && iProx > iDest;
+    var opts = '<option value="">Para onde você vai?</option>' + futuros.map(function (p) {
+      return '<option value="' + esc(p.stop_id) + '"' + (p.stop_id === m.destino ? ' selected' : '') + '>' + esc(p.nome) + '</option>';
+    }).join('');
+    aBordo.innerHTML =
+      '<div class="arrival-top"><span class="route-pill"><b>' + esc(estado.servico) + '</b><span>' + esc(m.id_veiculo) + '</span></span>' +
+      '<span class="replay-pill is-playing"><span class="rp-dot" aria-hidden="true"></span>a bordo · Jaé</span></div>' +
+      '<h2 class="arrival-kicker">' + (chegou ? 'você chegou' : m.destino ? 'chega ao destino em' : 'você está a bordo') + '</h2>' +
+      (m.destino && !chegou
+        ? '<div class="arrival-big"><span>' + (minutos == null ? '—' : minutos) + '</span><span class="unit">min</span></div>' +
+          '<p class="arrival-clock">' + (faltam == null ? '' : '<b>' + faltam + '</b> ' + plural(faltam, 'parada', 'paradas') + ' até descer') +
+          (info ? ' · por volta de <b>' + horaRio(info) + '</b>' : '') + '</p>'
+        : '') +
+      (prox ? '<p class="a-bordo-prox">próxima parada: <b>' + esc(prox.nome) + '</b></p>' : '') +
+      '<label class="rotulo-campo a-bordo-lbl" for="destino">Destino</label><select id="destino" class="campo">' + opts + '</select>' +
+      '<p class="a-bordo-lot">' + (m.a_bordo_estimado != null ? m.a_bordo_estimado + ' a bordo · ' + (m.lotacao_pct || 0) + '% (estimativa pelo Jaé)' : '') + '</p>' +
+      '<button type="button" class="ghost-on-dark" data-desci>desci do ônibus</button>';
+  }
+
   // Jaé simulado: o toque do cartão no validador do ônibus que está chegando.
   async function embarcarJae() {
     var prox = estado.ultimaPrevisao && (estado.ultimaPrevisao.proximos || [])[0];
@@ -641,7 +700,7 @@
         corpo: { sessao: sessao, id_veiculo: prox.id_veiculo, t: Relogio.t(), stop_id: estado.stopId } });
       estado.embarque = Object.assign({ id_veiculo: prox.id_veiculo }, r);
       estado.sinal = null; guardarJSON(CHAVE_SINAL, null);
-      renderSinal(); atualizarPerguntas(); atualizarPrevisao();
+      renderSinal(); atualizarPerguntas(); atualizarViagem();
       toast('Jaé: embarque no ' + prox.id_veiculo + (r.espera_min != null ? ' após ' + r.espera_min + ' min de espera' : '') + '. Seu sinal saiu da cabine.');
     } catch (e) { el.statusSinal.erro(e.message); }
   }
@@ -662,6 +721,26 @@
   }
 
   // ---------------------------------------------------------------- perguntas da IA ("a IA pergunta")
+  // ---------------------------------------------------------------- gamificação (pontos)
+  function pontosHtml() {
+    var g = estado.progresso; if (!g || !g.pontos) return '';
+    var pt = g.pontos;
+    return '<div class="pontos-card"><span class="pontos-mais">+' + pt.por_resposta + '</span><div>' +
+      '<b>' + (pt.pendentes ? pt.pendentes + ' pontos aguardando a operação validar' : 'Pontos validados pela operação!') + '</b>' +
+      '<small>Saldo: <b>' + pt.confirmados + ' pts</b> · nível ' + esc(g.nivel) + ' · resposta validada vale ' + pt.por_resposta + ', “tô aqui” vale ' + pt.por_sinal + '</small>' +
+      '<small>Ideia: pontos viram crédito no cartão Jaé (simulado).</small></div></div>';
+  }
+  async function atualizarProgresso() {
+    try {
+      var g = await api(consulta('/api/agenda/progresso', { sessao: sessao }));
+      var antes = estado.progresso && estado.progresso.pontos ? estado.progresso.pontos.confirmados : null;
+      var mudou = JSON.stringify(g.pontos) !== JSON.stringify(estado.progresso && estado.progresso.pontos);
+      estado.progresso = g;
+      if (antes !== null && g.pontos.confirmados > antes && estado.respondidas.length)
+        toast('A operação validou sua resposta: +' + (g.pontos.confirmados - antes) + ' pontos!');
+      if (mudou) renderPerguntas(true);
+    } catch (e) { /* sem gamificação nesta rodada */ }
+  }
   function renderPerguntas(forcar) {
     // Só mexe no DOM quando a lista mudou: evita trocar os botões debaixo do dedo.
     var assinatura = JSON.stringify([estado.perguntas, estado.respondidas.slice(0, 3), estado.ignoradas]);
@@ -672,6 +751,7 @@
         '<div class="q-thanks"><span class="thanks-check" aria-hidden="true">' + ICON_CHECK + '</span><div>' +
         '<p class="eyebrow q-overline">anotado · obrigado</p><h2>Você viu o que o GPS não viu.</h2>' +
         '<p class="q-thanks-copy"><b>Obrigado! Sua resposta ajuda o CCO.</b><br>Você respondeu: “' + esc(r.resposta) + '”</p>' +
+        pontosHtml() +
         '<div class="q-thanks-actions"><a class="text-btn" href="/static/cco.html">ver a operação decidir ' + ICON_ARROW + '</a></div>' +
         '</div></div></article>';
     }).join('');
@@ -694,7 +774,10 @@
       ? '<div class="q-guardada"><p>' + estado.ignoradas.length + ' ' + plural(estado.ignoradas.length, 'pergunta guardada', 'perguntas guardadas') +
         ' · volta se fizer diferença</p><button type="button" class="text-btn" data-reabrir>responder agora ' + ICON_ARROW + '</button></div>'
       : '';
-    el.perguntas.innerHTML = guardadas + fechados + abertos;
+    var n = estado.perguntas.filter(function (p) { return estado.ignoradas.indexOf(p.id) < 0; }).length;
+    el.perguntas.classList.toggle('notif-on', n > 0);
+    el.perguntas.innerHTML = (n ? '<div class="notif-head"><span class="notif-sino" aria-hidden="true">🔔</span>' + n + ' ' + plural(n, 'notificação', 'notificações') + ' · responda em 1 toque</div>' : '') +
+      abertos + guardadas + fechados;
   }
   async function atualizarPerguntas() {
     try {
@@ -715,7 +798,8 @@
       if (estado.sinal) { estado.sinal = null; guardarJSON(CHAVE_SINAL, null); renderSinal(); }
       renderPerguntas();
       atualizarPrevisao();
-      toast('Resposta guardada. Obrigado por responder o que a IA não viu.');
+      await atualizarProgresso();
+      toast('Resposta guardada: +' + ((estado.progresso && estado.progresso.pontos && estado.progresso.pontos.por_resposta) || 10) + ' pontos quando a operação validar.');
     } catch (e) {
       el.statusPerguntas.erro(e.message);
     }
@@ -860,8 +944,10 @@
   // ---------------------------------------------------------------- ciclo de atualização (a cada 5 s)
   async function ciclo() {
     var tarefas = [atualizarPerguntas()];
+    if (estado.respondidas.length) tarefas.push(atualizarProgresso());
+    if (estado.embarque) tarefas.push(atualizarViagem());
     if (estado.sentido) tarefas.push(atualizarOnibus());
-    if (estado.stopId) tarefas.push(atualizarPrevisao());
+    if (estado.stopId && !estado.embarque) tarefas.push(atualizarPrevisao());
     if (estado.agenda.length) tarefas.push(atualizarAvisosAgenda());
     await Promise.all(tarefas);
   }

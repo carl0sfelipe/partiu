@@ -86,7 +86,7 @@ def perguntas(sessao: str, t: float, chuva_mm: float = 0.0):
         with S.trava: evs = detecta(S.replay, t, [(sid, servico, stop_id, t_sim)], servico)
         for e in evs:
             if e["tipo"] != "passou_direto": continue
-            if parou_com_jae(e, t): continue        # o Jaé registrou alguém entrando ali: parou
+            if parou_com_jae(e, t, sessao): continue        # o Jaé registrou alguém entrando ali: parou
             guarda_evento(e, t)
             roda_agente(e, t, [sessao])     # o evento nasceu do sinal desta pessoa: só ela pode confirmar
     # a bordo (Jaé simulado): ônibus parado ou possível alagamento com este passageiro dentro
@@ -142,7 +142,7 @@ def alertas(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
     S.janela(t)
     with S.trava: novos = detecta(S.replay, t, S.sinais_ativos(t), servico, chuva_mm)
     for e in novos:
-        if e["tipo"] in TIPOS_CCO and not parou_com_jae(e, t): guarda_evento(e, t)
+        if e["tipo"] in TIPOS_CCO: guarda_evento(e, t)
     with S.db() as c:
         evs = [json.loads(r[0]) for r in c.execute("select dados from eventos where t_sim<=? order by t_sim desc", (t,))]
         dec = {r["id_evento"]: dict(r) for r in c.execute("select * from decisoes")}
