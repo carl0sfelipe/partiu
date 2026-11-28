@@ -1203,3 +1203,6 @@ textarea.campo{resize:vertical;min-height:96px}
 .plan-corpo{background:var(--paper);color:var(--ink);padding:12px 14px 14px}
 .plan-corpo .linha-box{margin:8px 0}
 .plan-corpo .next-buses{margin:10px 0 6px}
+@media (max-width:1240px){.palco-demo [data-demo-pausa]{right:166px}}
+.palco-demo.pausada{outline:2px solid var(--sun)}
+.palco-demo [data-demo-pausa]{background:var(--lime);color:var(--ink);border-color:var(--lime)}

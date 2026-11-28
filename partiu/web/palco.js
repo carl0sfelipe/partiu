@@ -62,13 +62,25 @@
   function pausa(ms) {
     return new Promise(function (r) {
       var fim = Date.now() + ms;
-      (function tic() { if (pulando() || Date.now() >= fim) r(); else setTimeout(tic, 100); })();
+      (function tic() {
+        if (demo.pausado) fim += 100;            // pausado: o tempo da pausa não corre
+        if (pulando() || Date.now() >= fim) r(); else setTimeout(tic, 100);
+      })();
     });
+  }
+  function alternarPausa() {
+    if (!demo.rodando) return;
+    demo.pausado = !demo.pausado;
+    if (demo.pausado) Relogio.congelar(); else Relogio.descongelar();
+    var b = $('[data-demo-pausa]');
+    b.textContent = demo.pausado ? '▶ continuar' : '⏸ pausar';
+    barra.classList.toggle('pausada', demo.pausado);
   }
   // Espera `condicao` devolver algo, consultando a cada `passo` ms. Devolve null se estourar o tempo.
   async function esperar(tk, condicao, msMax, passo, firme) {
     var fim = Date.now() + msMax;
     while (ativo(tk) && Date.now() < fim) {
+      if (demo.pausado) { fim += 400; await new Promise(function (r) { setTimeout(r, 400); }); continue; }
       try { var v = await condicao(); if (v) return v; } catch (e) { /* tenta de novo */ }
       if (pulando() && !firme) return null;
       await new Promise(function (r) { setTimeout(r, passo || 400); });
@@ -132,6 +144,7 @@
     if (a) rolar(a[0], a[1]);
   }
   function encerrar(rotulo) {
+    if (demo.pausado) { demo.pausado = false; Relogio.descongelar(); $('[data-demo-pausa]').textContent = '⏸ pausar'; barra.classList.remove('pausada'); }
     demo.rodando = false;
     barra.hidden = true;
     pagina.removeAttribute('data-foco');
@@ -186,6 +199,7 @@
     var comChuva = !!(document.querySelector('[data-com-chuva]') || {}).checked;
     var tk = ++demo.token;
     demo.rodando = true; demo.passo = 0;
+    if (demo.pausado) alternarPausa();
     botao.disabled = true;
     botao.textContent = 'demo rodando…';
     botoesCena.forEach(function (b) { b.disabled = true; b.classList.toggle('ativo', b.getAttribute('data-cena') === cenaAtual); });
@@ -316,6 +330,7 @@
   }
   botao.addEventListener('click', function () { demo.alvo = 0; rodarDemo(cenaAtual === 'tudo' ? 'passou' : cenaAtual); });
   botoesCena.forEach(function (b) { b.addEventListener('click', function () { demo.alvo = 0; rodarDemo(b.getAttribute('data-cena')); }); });
+  $('[data-demo-pausa]').addEventListener('click', alternarPausa);
   $('[data-demo-prox]').addEventListener('click', function () { if (demo.rodando) demo.alvo = demo.passo + 1; });
   $('[data-demo-ant]').addEventListener('click', function () {
     if (!demo.rodando) return;

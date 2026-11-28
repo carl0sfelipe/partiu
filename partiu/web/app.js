@@ -55,7 +55,7 @@
       this.cfg = await api('/api/relogio');
       const e = lerJSON(CHAVE_RELOGIO, null);
       const valido = !!(e && typeof e.t0 === 'number' && typeof e.r0 === 'number' &&
-                        VELOCIDADES.indexOf(e.vel) >= 0 && e.inicio === this.cfg.inicio);
+                        (VELOCIDADES.indexOf(e.vel) >= 0 || e.vel === 0) && e.inicio === this.cfg.inicio);
       this.estado = valido ? e : { t0: this.cfg.inicio, r0: Date.now(), vel: 1, inicio: this.cfg.inicio };
       if (!valido) this._gravar();
       else if (this.encerrado() && Date.now() - this.instanteRealDoFim() > 30 * 60 * 1000) {
@@ -92,6 +92,18 @@
       if (!this.cfg || VELOCIDADES.indexOf(vel) < 0) return;
       const t = Math.max(this.cfg.inicio, Math.min(this.cfg.fim, tSeg));
       this.estado = { t0: t, r0: Date.now(), vel: vel, inicio: this.cfg.inicio };
+      this._gravar(); this.avisar();
+    },
+    // Pausa da demo: congela o relógio (velocidade 0) e guarda a velocidade para retomar.
+    congelar() {
+      if (!this.cfg || !this.estado || this.estado.vel === 0) return;
+      this._velAntes = this.estado.vel;
+      this.estado = { t0: this.agora(), r0: Date.now(), vel: 0, inicio: this.cfg.inicio };
+      this._gravar(); this.avisar();
+    },
+    descongelar() {
+      if (!this.estado || this.estado.vel !== 0) return;
+      this.estado = { t0: this.agora(), r0: Date.now(), vel: this._velAntes || 1, inicio: this.cfg.inicio };
       this._gravar(); this.avisar();
     },
     reiniciar() {
