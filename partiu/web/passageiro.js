@@ -480,13 +480,42 @@
     renderTitulo();
     el.statusPrevisao.ok();
   }
+  // O GPS histórico tem buracos: um ônibus some por alguns registros e a previsão "pula" (4 → 20 min) ou
+  // some. Aqui o app segue cada ônibus até ele passar: mantém a contagem regressiva quando o GPS some
+  // por pouco tempo e amortece mudanças bruscas. Nada é inventado: só segura a última estimativa.
+  var memoPrev = { chave: null, veic: {} };
+  function suavizar(d, chave) {
+    var t = Relogio.t();
+    if (memoPrev.chave !== chave) memoPrev = { chave: chave, veic: {} };
+    var vistos = {};
+    (d.proximos || []).forEach(function (p) {
+      var ant = memoPrev.veic[p.id_veiculo];
+      if (ant && Math.abs(p.chegada - ant.chegada) < 10 * 60) p.chegada = ant.chegada * 0.6 + p.chegada * 0.4;
+      p.visto = t; vistos[p.id_veiculo] = 1;
+      memoPrev.veic[p.id_veiculo] = p;
+    });
+    Object.keys(memoPrev.veic).forEach(function (id) {
+      var p = memoPrev.veic[id];
+      if (vistos[id]) return;
+      if (p.chegada < t - 30 || t - p.visto > 6 * 60) { delete memoPrev.veic[id]; return; }
+      (d.proximos = d.proximos || []).push(p);     // GPS sumiu há pouco: segura a última estimativa
+    });
+    d.proximos.forEach(function (p) {
+      var largura = (p.faixa_min[1] - p.faixa_min[0]) || 2, m = Math.max(0, (p.chegada - t) / 60);
+      p.min = Math.round(m * 10) / 10;
+      p.faixa_min = [Math.max(0, Math.round((m - largura * 0.35) * 10) / 10), Math.round((m + largura * 0.65) * 10) / 10];
+    });
+    d.proximos.sort(function (a, b) { return a.chegada - b.chegada; });
+    d.proximos = d.proximos.slice(0, 3);
+    return d;
+  }
   async function atualizarPrevisao() {
     if (!estado.stopId || !estado.servico) return;
     var servico = estado.servico, stopId = estado.stopId;
     try {
       var d = await api(consulta('/api/previsao', { servico: servico, stop_id: stopId, t: Relogio.t() }));
       if (estado.servico !== servico || estado.stopId !== stopId) return;
-      renderPrevisao(d);
+      renderPrevisao(suavizar(d, servico + '|' + stopId));
     } catch (e) {
       el.statusPrevisao.erro(e.message);
     }
