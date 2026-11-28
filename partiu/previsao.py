@@ -19,14 +19,19 @@ class Estado:
         self.shape, self.dist, self.t, self.ritmo_rel, self.servico = shape, dist, t, ritmo_rel, servico
 
 
-def estado(regs, T, gtfs, trechos):
+def estado(regs, T, gtfs, trechos, shape=None):
     ant = disponiveis(regs, T)
     if not ant or T - ant[-1][0] > JANELA_POS: return None
-    s = ant[-1][3]
+    s = shape or ant[-1][3]
     if not s or not gtfs.pontos(s): return None
-    j = len(ant)
-    while j > 0 and ant[j - 1][3] == s: j -= 1
-    run = ant[j:][-60:]
+    if shape:
+        # traçado escolhido de fora: o GPS às vezes alterna o rótulo entre variantes da mesma linha,
+        # então usa os registros recentes da linha e deixa a projeção (≤ 60 m) separar o que cabe no traçado
+        run = [r for r in ant if r[4] == ant[-1][4]][-60:]
+    else:
+        j = len(ant)
+        while j > 0 and ant[j - 1][3] == s: j -= 1
+        run = ant[j:][-60:]
     X, Y = xy([r[1] for r in run], [r[2] for r in run])
     prev, hist = None, []
     for q in range(len(run)):
@@ -34,7 +39,9 @@ def estado(regs, T, gtfs, trechos):
         if off <= 60:
             if prev is not None and d < prev - 400: hist = []   # nova volta
             prev = d; hist.append((run[q][0], d))
-    if not hist or hist[-1][0] != run[-1][0]: return None    # último registro fora do traçado
+    # último registro fora do traçado: o GPS oscila ~60 m perto de esquinas e terminais. Se a última posição
+    # boa no traçado é recente (≤ 3 min), segue com ela em vez de sumir com o ônibus da previsão.
+    if not hist or run[-1][0] - hist[-1][0] > 180: return None
     t1, d1 = hist[-1]
     # ritmo recente: tempo real x tempo típico nos últimos ~5 min de deslocamento
     ritmo_rel = 1.0

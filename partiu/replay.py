@@ -94,8 +94,13 @@ class Replay:
             ant = self.disponiveis(v, T)
             if not ant or ant[-1][4] != servico: continue
             e = self.estado(v, T)
-            if not e: continue
-            eta = prever(e, stop_id, T, self.gtfs, self.trechos)
+            eta = prever(e, stop_id, T, self.gtfs, self.trechos) if e else None
+            if eta is None:
+                # o rótulo de traçado do GPS alterna entre variantes da linha: tenta as variantes recentes
+                for sh in dict.fromkeys(r[3] for r in reversed(ant[-12:]) if r[3] and r[3] != (e.shape if e else None)):
+                    e2 = estado(ant, T, self.gtfs, self.trechos, shape=sh)
+                    eta = prever(e2, stop_id, T, self.gtfs, self.trechos) if e2 else None
+                    if eta is not None: e = e2; break
             if eta is None or eta - T > 45 * 60: continue
             h = eta - T
             # faixa: o erro cresce com a distância no tempo (ver partiu.validar)
