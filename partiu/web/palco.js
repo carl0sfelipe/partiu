@@ -202,11 +202,22 @@
       var pergunta = await esperar(tk, async function () {
         var l = await api(consulta('/api/perguntas', { sessao: P.sessao, t: Relogio.t() }));
         return Array.isArray(l) && l.length ? l : null;
-      }, 150000, 1000);
+      }, 45000, 1000);
       if (!ativo(tk)) return;
       Relogio.definirVelocidade(1);
+      if (!pergunta) {
+        // A pergunta demorou (IA lenta ou o ônibus parou de fato): segue pelo Jaé, que confirma o embarque sem perguntar.
+        legenda(4, 'O ônibus chegou. Você entra e <b>paga com Jaé</b>: o toque confirma que ele parou e tira seu sinal da cabine, <b>sem perguntar nada</b>.', 'passageiro');
+        await mostrarToque('passageiro', '[data-jae]', 3000);
+        if (!ativo(tk)) return;
+        var jae = doc('passageiro') && doc('passageiro').querySelector('[data-jae]');
+        if (jae) jae.click();
+        await pausa(7000);
+        if (!ativo(tk)) return;
+        legenda(5, 'No monitor, <b>“O que o cartão diz”</b>: embarques, espera real e lotação. Um humano segue decidindo os alertas.', 'operacao');
+        await pausa(12000);
+      } else {
       legenda(4, 'O ônibus passou. O <b>GPS não sabe</b> se parou: a IA pergunta só a quem esperava. (em 8 s a demo responde por você)', 'passageiro');
-      if (!pergunta) throw new Error('a pergunta da IA não apareceu');
       await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-responder]'); }, 20000);
       await pausa(8000);
 
@@ -218,6 +229,7 @@
       if (responder) responder.click();
       legenda(5, 'A resposta vai para a triagem. No monitor, um <b>humano</b> aceita, ajusta ou rejeita: só o aceito vira aviso.', 'operacao');
       await pausa(16000);
+      }
 
       // 6. chuva forte
       if (!ativo(tk)) return;
