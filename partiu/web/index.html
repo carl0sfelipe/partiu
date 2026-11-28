@@ -7,7 +7,7 @@
 <title>Partiu — a janela é a promessa</title>
 <meta name="description" content="Partiu mostra quando o ônibus do Rio chega como uma janela honesta, leva o seu tô aqui ao motorista e deixa a operação decidir o que vira aviso público. Replay de um sábado real com horário simulado.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23062E2B'/%3E%3Cpath d='M16 47C23 33 24 17 47 17' fill='none' stroke='%23DDF45B' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='47' r='6' fill='%23FFC94A'/%3E%3Ccircle cx='47' cy='17' r='6' fill='%23FFFCF4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/static/estilo.css?v=3">
+<link rel="stylesheet" href="/static/estilo.css?v=7">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -50,6 +50,7 @@
         <button type="button" data-chuva="10">moderada</button>
         <button type="button" data-chuva="30">forte</button>
       </div>
+      <button type="button" class="btn-demo" data-demo>▶ demo guiada</button>
     </div>
   </header>
   <p class="status-global" data-status-global hidden></p>
@@ -63,11 +64,11 @@
   <main class="palco-grade">
     <section class="palco-col ativo" data-col="passageiro" aria-label="Celular de quem espera">
       <div class="palco-rotulo"><span class="n">01</span><b>Quem espera</b><small>celular</small><a href="/static/passageiro.html">abrir ↗</a></div>
-      <div class="moldura-cel"><iframe src="/static/passageiro.html?embed=1" title="App de quem espera"></iframe></div>
+      <div class="moldura-cel"><iframe src="/static/passageiro.html?embed=1" title="App de quem espera" data-tela="passageiro"></iframe></div>
     </section>
     <section class="palco-col" data-col="motorista" aria-label="Celular do motorista">
       <div class="palco-rotulo"><span class="n">02</span><b>Quem dirige</b><small>navegação da cabine</small><a href="/static/motorista.html">abrir ↗</a></div>
-      <div class="moldura-cel"><iframe src="/static/motorista.html?embed=1" title="Cabine do motorista"></iframe></div>
+      <div class="moldura-cel"><iframe src="/static/motorista.html?embed=1" title="Cabine do motorista" data-tela="motorista"></iframe></div>
     </section>
     <section class="palco-col col-monitor" data-col="operacao" aria-label="Monitor da operação">
       <div class="palco-rotulo"><span class="n">03</span><b>Quem decide</b><small>monitor do CCO</small><a href="/static/cco.html">abrir ↗</a></div>
@@ -79,10 +80,10 @@
   </main>
 
   <section class="palco-roteiro" aria-label="Roteiro da demonstração">
-    <b>Roteiro de 1 minuto</b>
+    <b>Roteiro de 1 minuto</b> · <span class="palco-roteiro-dica">aperte <b>▶ demo guiada</b> e acompanhe as legendas, ou siga manualmente:</span>
     <ol>
       <li>No celular 01, escolha a linha e o ponto: a previsão aparece como <b>janela</b>.</li>
-      <li>Toque em <b>“Tô aqui”</b>: a cabine 02 segue o ônibus que vem até você e mostra o número no mapa.</li>
+      <li>Toque em <b>“Tô aqui”</b>: a cabine 02 segue o ônibus que vem até você. <b>Só o número chega na cabine; nenhum dado pessoal.</b></li>
       <li>Acelere para <b>10×</b>. Se o ônibus passar direto, a IA pergunta só a quem estava no ponto.</li>
       <li>No monitor 03, a operação aceita, ajusta ou rejeita. Só o que um humano aceitou vira recado público.</li>
       <li>Ligue <b>chuva forte</b>: áreas de risco aparecem na cabine e o CCO recebe “possível alagamento”.</li>
@@ -90,7 +91,13 @@
     </ol>
   </section>
 </div>
-<script src="/static/app.js?v=3"></script>
-<script src="/static/palco.js?v=3"></script>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="palco-demo" data-demo-barra hidden role="status" aria-live="polite">
+  <span class="palco-demo-n" data-demo-n>1/7</span>
+  <p data-demo-texto></p>
+  <button type="button" data-demo-pular>pular ✕</button>
+</div>
+<script src="/static/app.js?v=7"></script>
+<script src="/static/palco.js?v=7"></script>
 </body>
 </html>

@@ -87,6 +87,13 @@
       this.estado = { t0: this.agora(), r0: Date.now(), vel: vel, inicio: this.cfg.inicio };
       this._gravar(); this.avisar();
     },
+    // Pula o relógio para um instante simulado (epoch s), já na velocidade `vel`. A mesma âncora vale para as abas.
+    irPara(tSeg, vel) {
+      if (!this.cfg || VELOCIDADES.indexOf(vel) < 0) return;
+      const t = Math.max(this.cfg.inicio, Math.min(this.cfg.fim, tSeg));
+      this.estado = { t0: t, r0: Date.now(), vel: vel, inicio: this.cfg.inicio };
+      this._gravar(); this.avisar();
+    },
     reiniciar() {
       if (!this.cfg) return;
       this.estado = { t0: this.cfg.inicio, r0: Date.now(), vel: this.velocidade(), inicio: this.cfg.inicio };
