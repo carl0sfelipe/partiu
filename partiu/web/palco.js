@@ -199,7 +199,7 @@
       if (!ativo(tk)) return;
       Relogio.irPara(m(22.6), 1);
       legenda(4, '10:42 · o ônibus <b>passou</b>. O GPS não sabe se ele parou: a IA vai perguntar <b>só a quem esperava</b>…', 'passageiro');
-      var pergunta = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-responder]'); }, 60000, 800);
+      var pergunta = await esperar(tk, function () { return doc('passageiro') && doc('passageiro').querySelector('[data-responder]'); }, 12000, 500);
       if (!ativo(tk)) return;
       if (pergunta) {
         await mostrarToque('passageiro', '[data-responder][data-texto^="Passou direto"]', 2500);
@@ -211,9 +211,9 @@
       // 5. CCO decide
       if (!ativo(tk)) return;
       legenda(5, 'No monitor, o alerta chega com a resposta dela. A IA recomenda; <b>um humano</b> aceita, ajusta ou rejeita.', 'operacao');
-      await pausa(4000);
-      await mostrarToque('operacao', '.op-panel:not([hidden]) button', 3500);
-      await pausa(5000);
+      await pausa(1500);
+      await mostrarToque('operacao', '.op-panel:not([hidden]) button', 3000);
+      await pausa(1500);
 
       // 6. chuva forte (28.0) → D53534 lento em Acari (29.0)
       if (!ativo(tk)) return;
