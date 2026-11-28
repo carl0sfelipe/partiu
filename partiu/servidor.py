@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from .detector import detecta
 from .replay import DIA, FIM, INICIO, LINHAS, RAIZ, Replay
 
 BANCO = os.environ.get("PARTIU_BANCO", os.path.join(RAIZ, "partiu.db"))
@@ -138,6 +139,19 @@ def motorista(id_veiculo: str, t: float):
             p["esperando"] = len(linhas_)
             p["acessibilidade"] = sorted({r[0] for r in linhas_ if r[0]})
     return {"id_veiculo": id_veiculo, "servico": servico, "no_tracado": e is not None, "proximos_pontos": pts}
+
+
+def sinais_ativos(t):
+    with db() as c:
+        return [tuple(r) for r in c.execute(
+            "select id, servico, stop_id, t_sim from sinais where ativo=1 and t_sim<=? and t_sim>?", (t, t - VALIDADE_SINAL))]
+
+
+@app.get("/api/eventos")
+def eventos(t: float, servico: Optional[str] = None):
+    """Eventos candidatos no instante t, com evidência e confiança (detector por regras)."""
+    janela(t)
+    with trava: return detecta(replay, t, sinais_ativos(t), servico)
 
 
 if os.path.isdir(WEB):
