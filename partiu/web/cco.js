@@ -201,7 +201,7 @@
   async function carregar() {
     try {
       var t = Relogio.t();
-      var d = await api(consulta('/api/cco/alertas', { t: t }));
+      var d = await api(consulta('/api/cco/alertas', { t: t, chuva_mm: P.Chuva.mm() || null }));
       estado.alertas = Array.isArray(d.alertas) ? d.alertas : [];
       estado.iaAtiva = !!d.ia_ativa;
       estado.tCarregado = t;
@@ -284,6 +284,7 @@
     setTimeout(function () { if (estado.renderPendente && !el.painelRevisar.contains(document.activeElement)) render(); }, 0);
   });
   Relogio.aoMudar(function () { setTimeout(carregar, 300); });
+  P.Chuva.aoMudar(function () { carregar(); });
 
   P.iniciarPagina(async function () {
     await carregar();

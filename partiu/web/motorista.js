@@ -1,180 +1,261 @@
-/* Partiu — tela do motorista (motorista.html?v=ID_VEICULO).
- * Cabine: o próximo ponto em destaque com o NÚMERO de pessoas esperando (enorme), os ícones de
- * acessibilidade e a lista dos próximos pontos. Nunca mostra quem, só quantos.
+/* Partiu — cabine do motorista (motorista.html), estilo navegador.
+ * Mapa com a rota da linha, o ônibus e os pontos à frente; cada ponto mostra QUANTAS pessoas esperam
+ * (nunca quem), com ♿ e 👶. Instrução de cima = próximo ponto. Com chuva no cenário, áreas de risco
+ * e o alerta de possível alagamento aparecem no caminho.
+ * Escolha do ônibus: ?v=ID, ou linha + veículo na folha de baixo. Sem nada escolhido, segue o
+ * ônibus que vai chegar primeiro no ponto que o passageiro escolheu (mesmo navegador) — é o que faz
+ * o palco da home mostrar a mesma história nas três telas.
  */
 (function () {
   'use strict';
   var P = window.Partiu;
-  var api = P.api, consulta = P.consulta, aCada = P.aCada, esc = P.esc, status = P.status, toast = P.toast;
-  var Relogio = P.Relogio, horaRio = P.horaRio, plural = P.plural;
+  var api = P.api, consulta = P.consulta, aCada = P.aCada, esc = P.esc, status = P.status;
+  var Relogio = P.Relogio, horaRio = P.horaRio, plural = P.plural, Chuva = P.Chuva, lerJSON = P.lerJSON;
   var $ = function (s) { return document.querySelector(s); };
 
-  var MS_CICLO = 5000;
-  var MS_AVISOS = 10000;       // recado da operação para a linha do veículo
   var ACESS = { rampa: { ic: '♿', nome: 'precisa de rampa' }, carrinho: { ic: '👶', nome: 'com carrinho de bebê' } };
-  // O id vem da URL (?v=) como está: ids são texto. Só o que a pessoa digita vai para maiúsculas.
-  var id = (new URLSearchParams(window.location.search).get('v') || '').trim();
-
+  var params = new URLSearchParams(window.location.search);
   var el = {
-    busca: $('#busca'), form: $('#form-veiculo'), veiculo: $('#veiculo'),
-    tela: $('#tela'), hero: $('#hero'), ghost: $('#driver-ghost'), veiculoId: $('#veiculo-id'), veiculoLinha: $('#veiculo-linha'),
-    cabineKicker: $('#cabine-kicker'), driverTitle: $('#driver-title'),
-    proximoNome: $('#proximo-ponto-nome'), driverCount: $('#driver-count'), driverCountLabel: $('#driver-count-label'),
-    driverPips: $('#driver-pips'), driverAcess: $('#driver-acess'), driverSignal: $('#driver-signal'), driverSignalTexto: $('#driver-signal-texto'),
-    driverMin: $('#driver-min'), driverHora: $('#driver-hora'), driverTracado: $('#driver-tracado'),
-    status: status($('#status-motorista')),
-    semPosicao: $('#sem-posicao'), semPosicaoDetalhe: $('#sem-posicao-detalhe'),
-    proximosPontos: $('#proximos-pontos'), driverTotal: $('#driver-total'), pontos: $('#pontos'), atualizado: $('#atualizado'),
-    recados: $('#recados'), recadosLista: $('#recados-lista')
+    mapa: $('#nav-mapa'), dist: $('#nav-dist'), ponto: $('#nav-ponto'), espera: $('#nav-espera'), n: $('#nav-n'), nLbl: $('#nav-n-lbl'),
+    acess: $('#nav-acess'), alerta: $('#nav-alerta'), recado: $('#nav-recado'),
+    linha: $('#nav-linha'), veiculo: $('#nav-veiculo'), id: $('#nav-id'), servico: $('#nav-servico'),
+    min: $('#nav-min'), hora: $('#nav-hora'), total: $('#nav-total'), lista: $('#nav-lista'), st: status($('#status-motorista'))
+  };
+  var estado = {
+    id: (params.get('v') || '').trim(), fixo: !!params.get('v'), servico: null,
+    linha: null, desenhada: null, areas: [], seguindo: false
   };
 
-  var estado = { servico: null, recados: [] };
+  // ---------------------------------------------------------------- mapa
+  var mapa = null, camadas = { rota: null, pontos: null, onibus: null, areas: null };
+  function iniciarMapa() {
+    if (!window.L) { el.mapa.textContent = 'Mapa indisponível (sem conexão com o CDN).'; return; }
+    mapa = L.map(el.mapa, { zoomControl: false, attributionControl: true }).setView([-22.9, -43.3], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, className: 'nav-tiles', attribution: '© OpenStreetMap'
+    }).addTo(mapa);
+    camadas.pontos = L.layerGroup().addTo(mapa);
+    camadas.areas = L.layerGroup().addTo(mapa);
+  }
+  function desenharRota(sentido) {
+    if (!mapa || !sentido || estado.desenhada === sentido.shape_id) return;
+    estado.desenhada = sentido.shape_id;
+    if (camadas.rota) mapa.removeLayer(camadas.rota);
+    camadas.rota = L.polyline(sentido.tracado || [], { color: '#DDF45B', weight: 6, opacity: 0.85 }).addTo(mapa);
+  }
+  function iconePonto(n, ac, proximo) {
+    var cls = 'nav-pin' + (n ? ' tem' : '') + (proximo ? ' proximo' : '');
+    return L.divIcon({ className: '', iconSize: null,
+      html: '<span class="' + cls + '">' + (n ? n : '') + (ac ? '<i>' + ac + '</i>' : '') + '</span>' });
+  }
+  function desenharPontos(pts, coords) {
+    if (!mapa) return;
+    camadas.pontos.clearLayers();
+    pts.forEach(function (p, i) {
+      var c = coords[p.stop_id]; if (!c) return;
+      var ac = acessLista(p.acessibilidade).map(function (a) { return a.ic; }).join('');
+      L.marker(c, { icon: iconePonto(p.esperando || 0, ac, i === 0), keyboard: false })
+        .bindTooltip(esc(p.nome) + ' · ' + (p.esperando || 0) + ' esperando', { direction: 'top', offset: [0, -10] })
+        .addTo(camadas.pontos);
+    });
+  }
+  function moverOnibus(lat, lon) {
+    if (!mapa || lat == null) return;
+    var ic = L.divIcon({ className: '', iconSize: null, html: '<span class="nav-bus" aria-hidden="true">▲</span>' });
+    if (!camadas.onibus) camadas.onibus = L.marker([lat, lon], { icon: ic, zIndexOffset: 1000 }).addTo(mapa);
+    else camadas.onibus.setLatLng([lat, lon]);
+    mapa.setView([lat, lon], Math.max(mapa.getZoom(), 15), { animate: true });
+  }
+  function desenharAreas() {
+    if (!mapa) return;
+    camadas.areas.clearLayers();
+    if (!Chuva.mm()) return;
+    estado.areas.forEach(function (a) {
+      L.circle([a.lat, a.lon], { radius: a.raio_m, color: '#FF7A59', weight: 2, fillColor: '#FF7A59', fillOpacity: 0.18 })
+        .bindTooltip('Área de risco de alagamento · ' + esc(a.nome)).addTo(camadas.areas);
+    });
+  }
 
+  // ---------------------------------------------------------------- utilidades
+  function acessLista(l) { return (Array.isArray(l) ? l : []).map(function (a) { return ACESS[a]; }).filter(Boolean); }
   function minTexto(chegada, t) {
-    if (chegada === null || chegada === undefined || isNaN(chegada)) return '—';
+    if (chegada == null || isNaN(chegada)) return '—';
     var m = Math.round((chegada - t) / 60);
-    if (m <= 0) return 'chegando';
-    return m + ' min';
+    return m <= 0 ? 'chegando' : m + ' min';
   }
-  function acessLista(lista) {
-    return (Array.isArray(lista) ? lista : []).map(function (a) { return ACESS[a] || null; }).filter(Boolean);
-  }
-  function pipsHtml(n) {
-    var slots = Math.max(4, Math.min(n, 10)), html = '', i;
-    for (i = 0; i < slots; i += 1) html += '<span class="d-pip' + (i < n ? '' : ' hollow') + '"></span>';
-    return html;
+  function distM(a, b, c, d) {
+    var R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r;
+    return Math.sqrt(x * x + y * y) * R;
   }
 
-  function render(d, t) {
-    estado.servico = d.servico || null;
-    var pts = d.proximos_pontos || [];
-    var primeiro = pts[0];
-    el.veiculoId.textContent = d.id_veiculo || id;
-    el.veiculoLinha.textContent = 'linha ' + (d.servico || '?') + (d.no_tracado ? '' : ' · fora do traçado');
-    el.ghost.textContent = d.servico || 'partiu';
-    el.cabineKicker.textContent = 'cabine · linha ' + (d.servico || '?');
-    el.semPosicao.hidden = true;
-    el.proximosPontos.hidden = false;
-    el.hero.hidden = !primeiro;
-    el.driverTracado.textContent = d.no_tracado ? 'no traçado' : 'fora do traçado';
-
-    // Próximo ponto: o número enorme de quem espera.
-    if (primeiro) {
-      var n = primeiro.esperando || 0;
-      var ac = acessLista(primeiro.acessibilidade);
-      el.proximoNome.textContent = primeiro.nome;
-      el.driverCount.textContent = n;
-      el.driverCountLabel.innerHTML = n === 1 ? 'pessoa<br>esperando' : 'pessoas<br>esperando';
-      el.driverPips.innerHTML = pipsHtml(n);
-      el.driverAcess.innerHTML = ac.map(function (a) {
-        return '<span role="img" aria-label="' + esc(a.nome) + '">' + a.ic + ' ' + esc(a.nome) + '</span>';
-      }).join('');
-      el.driverSignal.hidden = n === 0;
-      el.driverSignalTexto.textContent = n === 1 ? '1 recado “tô aqui” neste ponto' : n + ' recados “tô aqui” neste ponto';
-      el.driverMin.textContent = minTexto(primeiro.chegada, t);
-      el.driverHora.textContent = (primeiro.chegada === null || primeiro.chegada === undefined || isNaN(primeiro.chegada)) ? '—' : horaRio(primeiro.chegada);
-      document.title = 'Partiu — motorista ' + (d.id_veiculo || id) + ' · ' + n + ' esperando';
-    }
-
-    // Lista dos próximos pontos: nome, minutos até chegar, "N esperando" e ícones.
-    if (!pts.length) {
-      el.pontos.innerHTML = '<p class="sem-espera">Nenhum ponto à frente no trajeto neste horário.</p>';
-    } else {
-      el.pontos.innerHTML = pts.map(function (p, i) {
-        var n = p.esperando || 0;
-        var acs = acessLista(p.acessibilidade);
-        var pequeno = n > 0
-          ? n + ' ' + plural(n, 'recado “tô aqui”', 'recados “tô aqui”') + (acs.length ? ' · ' + acs.map(function (a) { return a.nome; }).join(' e ') : '')
-          : 'ninguém esperando';
-        return '<div class="driver-stop-row' + (i === 0 ? ' is-next' : '') + '">' +
-          '<span class="ds-time">' + minTexto(p.chegada, t) + '</span>' +
-          '<span class="ds-name"><b>' + esc(p.nome) + '</b><small>' + pequeno + '</small></span>' +
-          '<span class="ds-acess" role="img" aria-label="' + (acs.length ? esc(acs.map(function (a) { return a.nome; }).join(' e ')) : 'sem pedido de acessibilidade') + '">' +
-            acs.map(function (a) { return a.ic; }).join('') + '</span>' +
-          '<span class="ds-count' + (n ? '' : ' zero') + '">' + n + '</span></div>';
-      }).join('');
-    }
-    var total = pts.reduce(function (s, p) { return s + (p.esperando || 0); }, 0);
-    el.driverTotal.innerHTML = pts.length + ' ' + plural(pts.length, 'ponto', 'pontos') + ' · <b>' + total + '</b> ' + plural(total, 'pessoa', 'pessoas');
-    el.atualizado.textContent = 'Atualizado às ' + horaRio(t, { second: '2-digit' }) + ' · horário simulado · atualiza a cada 5 s';
-  }
-
-  function mostrarSemPosicao(detalhe) {
-    el.semPosicao.hidden = false;
-    el.proximosPontos.hidden = true;
-    el.hero.hidden = true;
-    el.recados.hidden = true;
-    el.semPosicaoDetalhe.textContent = detalhe || 'O GPS deste veículo não tem posição no instante simulado. Avance o relógio ou troque o veículo.';
-    el.veiculoId.textContent = id;
-    el.veiculoLinha.textContent = 'veículo ' + id;
-    el.ghost.textContent = id;
-    el.atualizado.textContent = '';
-  }
-
-  async function atualizar() {
-    if (!id) return;
-    var t = Relogio.t();
-    try {
-      var d = await api(consulta('/api/motorista/' + encodeURIComponent(id), { t: t }));
-      el.status.ok();
-      el.tela.hidden = false;
-      render(d, t);
-    } catch (e) {
-      el.tela.hidden = false;
-      if (/ve[ií]culo sem posi|fora do replay/i.test(e.message)) mostrarSemPosicao(e.message);
-      else {
-        // mantém a última lista na tela e avisa; o próximo ciclo tenta de novo
-        el.status.erro('Não foi possível atualizar: ' + e.message);
-      }
-    }
-  }
-
-  // ---------------------------------------------------------------- recado da operação (para a linha do veículo)
-  function renderRecados() {
-    el.recados.hidden = !estado.recados.length;
-    el.recadosLista.innerHTML = estado.recados.map(function (a) {
-      return '<p>' + esc(a.texto) + '</p><span class="driver-op-time">recado aceito por um operador do CCO · horário simulado</span>';
+  // ---------------------------------------------------------------- escolha do ônibus
+  async function carregarLinhas() {
+    var linhas = await api('/api/linhas');
+    el.linha.innerHTML = '<option value="">Linha…</option>' + linhas.map(function (l) {
+      return '<option value="' + esc(l.servico) + '">' + esc(l.servico) + ' · ' + esc((l.destinos || []).join(' / ')) + '</option>';
     }).join('');
   }
-  async function atualizarRecados() {
-    if (!estado.servico) return;
-    var servico = estado.servico;
-    try {
-      var lista = await api(consulta('/api/avisos', { servico: servico, t: Relogio.t() }));
-      if (estado.servico !== servico) return;
-      estado.recados = Array.isArray(lista) ? lista : [];
-      renderRecados();
-    } catch (e) {
-      console.error('avisos:', e.message);
+  async function carregarVeiculos(servico) {
+    if (!servico) { el.veiculo.innerHTML = '<option value="">Ônibus…</option>'; return []; }
+    var vs = await api(consulta('/api/linhas/' + encodeURIComponent(servico) + '/veiculos', { t: Relogio.t() }));
+    el.veiculo.innerHTML = '<option value="">Ônibus…</option>' + vs.map(function (v) {
+      return '<option value="' + esc(v.id_veiculo) + '">' + esc(v.id_veiculo) + ' → ' + esc(v.destino || '') + '</option>';
+    }).join('');
+    if (estado.id) el.veiculo.value = estado.id;
+    return vs;
+  }
+  async function garantirLinha(servico) {
+    if (estado.linha && estado.linha.servico === servico) return;
+    estado.linha = await api('/api/linhas/' + encodeURIComponent(servico));
+    estado.desenhada = null;
+  }
+  // Sem ônibus escolhido: segue o próximo a chegar no ponto que o passageiro marcou.
+  async function seguirPassageiro() {
+    var sel = lerJSON('partiu.selecao', null);
+    if (!sel || !sel.servico || !sel.stop_id) return false;
+    var d = await api(consulta('/api/previsao', { servico: sel.servico, stop_id: sel.stop_id, t: Relogio.t() }));
+    var prox = (d.proximos || [])[0];
+    if (!prox) return false;
+    estado.id = prox.id_veiculo; estado.seguindo = true;
+    el.linha.value = sel.servico;
+    await carregarVeiculos(sel.servico);
+    return true;
+  }
+
+  // ---------------------------------------------------------------- ciclo
+  async function atualizar() {
+    if (!estado.id && !estado.fixo) {
+      try { await seguirPassageiro(); } catch (e) { console.error(e); }
     }
+    if (!estado.id) {
+      el.ponto.textContent = 'Escolha a linha e o ônibus';
+      el.dist.textContent = 'cabine';
+      return;
+    }
+    var t = Relogio.t();
+    var d;
+    try {
+      d = await api(consulta('/api/motorista/' + encodeURIComponent(estado.id), { t: t }));
+    } catch (e) {
+      if (estado.seguindo) { estado.id = ''; return; }   // o ônibus seguido saiu do replay: escolhe outro
+      el.ponto.textContent = 'Veículo sem posição neste horário';
+      el.dist.textContent = estado.id;
+      el.st.erro(e.message);
+      return;
+    }
+    el.st.ok();
+    estado.servico = d.servico;
+    var pts = d.proximos_pontos || [];
+    // O ônibus seguido já passou do ponto do passageiro: no próximo ciclo pega o seguinte.
+    var sel = lerJSON('partiu.selecao', null);
+    if (estado.seguindo && sel && !pts.some(function (p) { return p.stop_id === sel.stop_id; })) estado.id = '';
+
+    await garantirLinha(d.servico);
+    var coords = {}, sentido = null;
+    (estado.linha.sentidos || []).forEach(function (s) {
+      var tem = pts.length && s.pontos.some(function (p) { return p.stop_id === pts[0].stop_id; });
+      if (tem && !sentido) sentido = s;
+      s.pontos.forEach(function (p) { coords[p.stop_id] = [p.lat, p.lon]; });
+    });
+    desenharRota(sentido || (estado.linha.sentidos || [])[0]);
+    desenharPontos(pts, coords);
+
+    // posição do ônibus: vem da lista de veículos da linha
+    var pos = null;
+    try {
+      var vs = await api(consulta('/api/linhas/' + encodeURIComponent(d.servico) + '/veiculos', { t: t }));
+      pos = vs.filter(function (v) { return v.id_veiculo === d.id_veiculo; })[0] || null;
+    } catch (e) { console.error(e); }
+    if (pos) moverOnibus(pos.lat, pos.lon);
+
+    render(d, pts, t);
+    alertaChuva(pos, d);
+  }
+
+  function render(d, pts, t) {
+    var p = pts[0];
+    el.id.textContent = d.id_veiculo;
+    el.servico.textContent = 'linha ' + d.servico + (estado.seguindo ? ' · indo ao seu ponto' : '');
+    if (p) {
+      var n = p.esperando || 0, ac = acessLista(p.acessibilidade);
+      el.dist.textContent = 'próximo ponto · ' + minTexto(p.chegada, t);
+      el.ponto.textContent = p.nome;
+      el.espera.hidden = false;
+      el.espera.classList.toggle('zero', n === 0);
+      el.n.textContent = n;
+      el.nLbl.textContent = n === 1 ? 'esperando' : 'esperando';
+      el.acess.innerHTML = ac.map(function (a) { return '<span>' + a.ic + ' ' + esc(a.nome) + '</span>'; }).join('');
+      el.min.textContent = minTexto(p.chegada, t);
+      el.hora.textContent = p.chegada ? horaRio(p.chegada) : '—';
+      document.title = 'Partiu — cabine ' + d.id_veiculo + ' · ' + n + ' esperando';
+    } else {
+      el.ponto.textContent = 'Fim do trajeto';
+      el.espera.hidden = true;
+      el.acess.innerHTML = '';
+    }
+    var total = pts.reduce(function (s, x) { return s + (x.esperando || 0); }, 0);
+    el.total.textContent = total;
+    el.lista.innerHTML = pts.slice(0, 8).map(function (x, i) {
+      var n = x.esperando || 0, ac = acessLista(x.acessibilidade).map(function (a) { return a.ic; }).join('');
+      return '<li class="' + (i === 0 ? 'proximo' : '') + '"><span class="nl-min">' + minTexto(x.chegada, t) + '</span>' +
+        '<span class="nl-nome">' + esc(x.nome) + '</span><span class="nl-ac">' + ac + '</span>' +
+        '<span class="nl-n' + (n ? '' : ' zero') + '">' + n + '</span></li>';
+    }).join('') || '<li class="vazio">Nenhum ponto à frente.</li>';
+  }
+
+  async function alertaChuva(pos, d) {
+    var mm = Chuva.mm();
+    desenharAreas();
+    if (!mm || !pos) { el.alerta.hidden = true; return; }
+    var perto = estado.areas.map(function (a) { return { a: a, m: distM(pos.lat, pos.lon, a.lat, a.lon) }; })
+      .sort(function (x, y) { return x.m - y.m; })[0];
+    var texto = '';
+    try {
+      var evs = await api(consulta('/api/eventos', { t: Relogio.t(), chuva_mm: mm }));
+      var meu = (evs || []).filter(function (e) { return e.tipo === 'possivel_alagamento' && e.id_veiculo === d.id_veiculo; })[0];
+      if (meu) texto = '⚠ Possível alagamento no seu trecho. ' + meu.descricao;
+    } catch (e) { console.error(e); }
+    if (!texto && perto && perto.m < 4000) {
+      texto = '🌧 Chuva ' + mm + ' mm/h (cenário). Área de risco ' + perto.a.nome + ' a ' + (perto.m / 1000).toFixed(1) + ' km. Reduza e avalie o trecho.';
+    }
+    el.alerta.hidden = !texto;
+    el.alerta.textContent = texto;
+  }
+
+  async function recados() {
+    if (!estado.servico) return;
+    try {
+      var l = await api(consulta('/api/avisos', { servico: estado.servico, t: Relogio.t() }));
+      el.recado.hidden = !l.length;
+      el.recado.innerHTML = l.slice(0, 1).map(function (a) { return '<b>Operação:</b> ' + esc(a.texto); }).join('');
+    } catch (e) { console.error(e); }
   }
 
   // ---------------------------------------------------------------- eventos
-  el.form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var codigo = el.veiculo.value.trim().toUpperCase();
-    if (!codigo) { el.veiculo.focus(); return; }
-    window.location.href = '/static/motorista.html?v=' + encodeURIComponent(codigo);
+  el.linha.addEventListener('change', function () {
+    estado.fixo = true; estado.seguindo = false; estado.id = '';
+    carregarVeiculos(el.linha.value).catch(function (e) { el.st.erro(e.message); });
   });
-  // O dock mantém o veículo atual ao "voltar" à Direção.
-  var dock = document.querySelector('[data-dock-motorista]');
-  if (dock && id) dock.setAttribute('href', '/static/motorista.html?v=' + encodeURIComponent(id));
+  el.veiculo.addEventListener('change', function () {
+    estado.fixo = true; estado.seguindo = false; estado.id = el.veiculo.value;
+    if (camadas.onibus && mapa) { mapa.removeLayer(camadas.onibus); camadas.onibus = null; }
+    atualizar();
+  });
+  Chuva.aoMudar(function () { atualizar(); });
 
   P.iniciarPagina(async function () {
-    if (!id) {
-      el.busca.hidden = false; el.tela.hidden = true;
-      el.cabineKicker.textContent = 'cabine';
-      el.veiculo.focus();
-      return;
+    iniciarMapa();
+    try { await carregarLinhas(); } catch (e) { el.st.erro(e.message); }
+    try { estado.areas = (await api('/api/chuva')).areas || []; } catch (e) { console.error(e); }
+    if (estado.id) {
+      try {
+        var d = await api(consulta('/api/motorista/' + encodeURIComponent(estado.id), { t: Relogio.t() }));
+        el.linha.value = d.servico; await carregarVeiculos(d.servico);
+      } catch (e) { /* sem posição agora: atualizar() mostra o aviso */ }
     }
-    el.busca.hidden = true;
-    el.veiculoId.textContent = id;
-    el.ghost.textContent = id;
-    await atualizar();
-    atualizarRecados();            // primeira consulta; depois a cada 10 s
-    aCada(MS_CICLO, atualizar);
-    aCada(MS_AVISOS, atualizarRecados);
-    var tempoMudou = null;
-    Relogio.aoMudar(function () { clearTimeout(tempoMudou); tempoMudou = setTimeout(atualizar, 300); });
+    aCada(5000, atualizar);
+    aCada(10000, recados);
+    var tm = null;
+    Relogio.aoMudar(function () { clearTimeout(tm); tm = setTimeout(atualizar, 300); });
   });
 })();

@@ -5,6 +5,11 @@
 (function () {
   'use strict';
 
+  // ---------------------------------------------------------------- modo embutido (palco da home)
+  // Dentro do palco (index.html) cada tela vem num iframe com ?embed=1: sem pôster, sem dock, sem 1×/10×/30×.
+  const EMBED = new URLSearchParams(window.location.search).get('embed') === '1';
+  if (EMBED) document.documentElement.classList.add('embed');
+
   // ---------------------------------------------------------------- armazenamento
   // Strings vão cruas; objetos vão como JSON. Tudo em try/catch: storage pode estar bloqueado.
   function lerTexto(chave, padrao) {
@@ -96,6 +101,18 @@
     const e = lerJSON(CHAVE_RELOGIO, null);
     if (e && typeof e.t0 === 'number') { Relogio.estado = e; Relogio.avisar(); }
   });
+
+  // ---------------------------------------------------------------- cenário de chuva (simulado)
+  // O sábado do replay foi seco. A chuva é um cenário escolhido no palco (mm/h), compartilhado entre as telas.
+  const CHAVE_CHUVA = 'partiu.chuva';
+  const Chuva = {
+    _ouvintes: [],
+    mm() { const v = Number(lerTexto(CHAVE_CHUVA, '0')); return isFinite(v) && v > 0 ? v : 0; },
+    definir(mm) { guardarTexto(CHAVE_CHUVA, String(mm || 0)); this.avisar(); },
+    aoMudar(fn) { this._ouvintes.push(fn); },
+    avisar() { this._ouvintes.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } }); }
+  };
+  window.addEventListener('storage', function (ev) { if (ev.key === CHAVE_CHUVA) Chuva.avisar(); });
 
   // ---------------------------------------------------------------- horas (sempre hora do Rio)
   function horaRio(tSeg, opcoes) {
@@ -262,6 +279,8 @@
     }
     if (avisoEl) { avisoEl.hidden = true; avisoEl.textContent = ''; }
     montarTopo();
+    // No palco, links para outras telas abrem a página inteira, não dentro do iframe.
+    if (EMBED) document.querySelectorAll('a[href^="/"]').forEach(function (a) { a.setAttribute('target', '_top'); });
     try { await corpo(); } catch (e) { console.error(e); }
   }
 
@@ -269,6 +288,7 @@
     api: api, consulta: consulta, aCada: aCada, esc: esc, status: status, plural: plural,
     horaRio: horaRio, horaIso: horaIso, Relogio: Relogio, sessao: sessao,
     lerTexto: lerTexto, guardarTexto: guardarTexto, lerJSON: lerJSON, guardarJSON: guardarJSON,
-    montarTopo: montarTopo, iniciarPagina: iniciarPagina, toast: toast
+    montarTopo: montarTopo, iniciarPagina: iniciarPagina, toast: toast,
+    Chuva: Chuva, embed: EMBED
   };
 })();

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F1EBDD">
+<title>Partiu — minha semana</title>
+<meta name="description" content="Partiu mostra quando o ônibus do Rio chega como uma janela honesta, leva o seu tô aqui ao motorista e deixa a operação decidir o que vira aviso público. Replay de um sábado real com horário simulado.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23062E2B'/%3E%3Cpath d='M16 47C23 33 24 17 47 17' fill='none' stroke='%23DDF45B' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='47' r='6' fill='%23FFC94A'/%3E%3Ccircle cx='47' cy='17' r='6' fill='%23FFFCF4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/estilo.css?v=3">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="mk" viewBox="0 0 32 32">
+    <rect width="32" height="32" rx="10" fill="currentColor"/>
+    <path d="M8.4 23.2C11.2 17.4 12.4 9 22.4 9" fill="none" stroke="#DDF45B" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="8.4" cy="23.2" r="2.7" fill="#FFC94A"/>
+    <circle cx="22.4" cy="9" r="2.7" fill="#FFFCF4"/>
+  </symbol>
+  <symbol id="i-bus" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="15" rx="3"/><path d="M4 10h16M8 21v-2.5M16 21v-2.5M8 7h.01M16 7h.01"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.3"/><circle cx="18" cy="19" r="2.3"/><path d="M6 7.5v3.2a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v0"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></symbol>
+  <symbol id="i-chairs" viewBox="0 0 24 24"><circle cx="9" cy="8" r="2.6"/><path d="M4.5 20v-2a4.5 4.5 0 0 1 9 0v2"/><circle cx="17" cy="10" r="2"/><path d="M15.5 20v-1.5a3.5 3.5 0 0 1 4.9-3.2"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7.2 12.2V6.4a1.5 1.5 0 0 1 3 0v4.4m0-5.2V4.2a1.5 1.5 0 0 1 3 0v6.7m0-4.6a1.5 1.5 0 0 1 3 0v5.1m0-2.2a1.5 1.5 0 0 1 3 0v5.1c0 3.9-2.2 6.5-5.7 6.5h-1.4c-1.6 0-3.1-.8-4-2.1l-3.3-4.8a1.6 1.6 0 0 1 2.3-2.2l1.8 1.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l4.8 4.8L19.5 7"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5l5 5-5 5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5Z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 9c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 15c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="stage">
+    <aside class="poster" aria-label="Sobre a agenda">
+      <div class="poster-brand">
+        <span class="brand"><svg class="brand-mark" style="color:var(--ink)" aria-hidden="true"><use href="#mk"/></svg><span class="brand-word">partiu<span class="brand-dot">.</span></span></span>
+        <span class="eyebrow">protótipo · rio</span>
+      </div>
+      <p class="poster-kicker">antes de sair de casa</p>
+      <h1 class="poster-title">Sua semana,<br><em>sem surpresa.</em></h1>
+      <p class="poster-copy">Diga os dias e a hora em que você costuma pegar ônibus. Perto da hora, o Partiu avisa quando o ônibus deve passar no seu ponto e se a linha está com intervalo acima do normal. <strong>Quem planeja também ajuda a operação</strong>: a demanda declarada aparece no planejamento da linha.</p>
+    </aside>
+
+    <main class="phone" aria-label="Partiu — agenda da semana">
+      <header class="app-header">
+        <div class="topbar">
+          <a class="brand-btn" href="/static/passageiro.html" aria-label="Partiu, voltar para quem espera">
+            <span class="brand">
+              <svg class="brand-mark" style="color:var(--ink)" aria-hidden="true"><use href="#mk"/></svg>
+              <span class="brand-word">partiu<span class="brand-dot">.</span></span>
+            </span>
+          </a>
+          <div class="vel" role="group" aria-label="Velocidade do relógio simulado">
+            <button type="button" class="btn-vel" data-vel="1" aria-pressed="false" title="Tempo real">1×</button>
+            <button type="button" class="btn-vel" data-vel="10" aria-pressed="false" title="Dez vezes mais rápido">10×</button>
+            <button type="button" class="btn-vel" data-vel="30" aria-pressed="false" title="Trinta vezes mais rápido">30×</button>
+            <button type="button" class="btn-reiniciar" data-reiniciar title="Voltar o relógio para o início do replay" aria-label="Reiniciar o replay">↻</button>
+          </div>
+        </div>
+        <!-- Selo do horário simulado: fixo, sempre visível. Os botões 1× / 10× / 30× na barra acima mudam a velocidade do relógio. -->
+        <div class="selo" role="status" aria-label="Horário simulado">
+          <span class="selo-texto">
+            <span class="sim-dot" data-sim-dot aria-hidden="true"></span>
+            Replay de sábado real · horário simulado <b data-hora>--:--</b><span class="fim-replay" data-fim hidden> · fim do replay</span>
+          </span>
+          <div class="progresso" aria-hidden="true"><div class="progresso__barra" data-progresso></div></div>
+        </div>
+      </header>
+      <p class="status-global" data-status-global hidden></p>
+      <div class="app-body">
+        <section class="screen" aria-labelledby="agenda-title">
+          <div class="screen-pad">
+            <div class="rider-top">
+              <p class="eyebrow"><span class="bar" aria-hidden="true"></span>agenda da semana</p>
+              <h1 class="display" id="agenda-title">Quando você <span class="hl">pega ônibus?</span></h1>
+              <p class="lede">Escolha a linha, o ponto, os dias e a hora. O aviso aparece no app de quem espera.</p>
+            </div>
+
+            <section class="linha-box" aria-label="Linha e ponto">
+              <div class="linha-corpo">
+                <div>
+                  <label class="rotulo-campo" for="ag-linha">Linha</label>
+                  <select id="ag-linha" class="campo"><option value="">Carregando linhas…</option></select>
+                </div>
+                <div class="sentidos" id="ag-sentidos" role="group" aria-label="Sentido da linha"></div>
+                <div id="ag-campo-ponto" hidden>
+                  <label class="rotulo-campo" for="ag-ponto">Ponto de ônibus</label>
+                  <select id="ag-ponto" class="campo"></select>
+                </div>
+                <div>
+                  <span class="rotulo-campo">Dias</span>
+                  <div class="chips" id="agenda-dias" role="group" aria-label="Dias da semana">
+                    <button type="button" class="chip" data-dia="seg" aria-pressed="false">seg</button>
+                    <button type="button" class="chip" data-dia="ter" aria-pressed="false">ter</button>
+                    <button type="button" class="chip" data-dia="qua" aria-pressed="false">qua</button>
+                    <button type="button" class="chip" data-dia="qui" aria-pressed="false">qui</button>
+                    <button type="button" class="chip" data-dia="sex" aria-pressed="false">sex</button>
+                    <button type="button" class="chip" data-dia="sab" aria-pressed="false">sáb</button>
+                    <button type="button" class="chip" data-dia="dom" aria-pressed="false">dom</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="rotulo-campo" for="agenda-hora">Hora</label>
+                  <div class="campo-linha">
+                    <input type="time" class="campo" id="agenda-hora" value="07:40" step="60">
+                    <button type="button" class="btn btn-primario" id="agenda-salvar">Salvar</button>
+                  </div>
+                </div>
+                <p class="status" id="status-agenda" role="status"></p>
+              </div>
+            </section>
+
+            <div class="avisos" id="avisos-agenda" aria-live="polite"></div>
+
+            <section class="next-buses" aria-labelledby="ag-lista-titulo">
+              <div class="section-head"><h2 id="ag-lista-titulo">Minha semana</h2></div>
+              <ul id="agenda-lista" class="previsao"></ul>
+            </section>
+
+            <section class="behind" aria-labelledby="ag-prog-titulo">
+              <p class="eyebrow"><span class="bar" aria-hidden="true"></span>sua contribuição</p>
+              <h2 id="ag-prog-titulo">Cada sinal e resposta conta.</h2>
+              <p class="behind-copy" id="agenda-progresso">—</p>
+              <p class="behind-foot">Créditos Jaé são uma ideia do protótipo: nada é creditado de verdade.</p>
+            </section>
+
+            <footer class="rodape"><a href="/static/passageiro.html">← voltar para quem espera</a></footer>
+          </div>
+        </section>
+      </div>
+      <nav class="role-dock" aria-label="Trocar de cadeira">
+        <a href="/static/passageiro.html"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg>Espera</a>
+        <a class="is-active" href="/static/agenda.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>Semana</a>
+        <a href="/static/motorista.html"><svg class="icon" aria-hidden="true"><use href="#i-bus"/></svg>Direção</a>
+      </nav>
+      <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    </main>
+  </div>
+</div>
+
+<script src="/static/app.js?v=3"></script>
+<script src="/static/agenda.js?v=3"></script>
+</body>
+</html>

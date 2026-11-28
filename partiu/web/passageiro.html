@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F1EBDD">
+<title>Partiu — a janela é a promessa</title>
+<meta name="description" content="Partiu mostra quando o ônibus do Rio chega como uma janela honesta, leva o seu tô aqui ao motorista e deixa a operação decidir o que vira aviso público. Replay de um sábado real com horário simulado.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23062E2B'/%3E%3Cpath d='M16 47C23 33 24 17 47 17' fill='none' stroke='%23DDF45B' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='47' r='6' fill='%23FFC94A'/%3E%3Ccircle cx='47' cy='17' r='6' fill='%23FFFCF4'/%3E%3C/svg%3E">
+<!-- Leaflet via CDN (unpkg), sem build nem framework. -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="/static/estilo.css?v=3">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="mk" viewBox="0 0 32 32">
+    <rect width="32" height="32" rx="10" fill="currentColor"/>
+    <path d="M8.4 23.2C11.2 17.4 12.4 9 22.4 9" fill="none" stroke="#DDF45B" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="8.4" cy="23.2" r="2.7" fill="#FFC94A"/>
+    <circle cx="22.4" cy="9" r="2.7" fill="#FFFCF4"/>
+  </symbol>
+  <symbol id="i-bus" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="15" rx="3"/><path d="M4 10h16M8 21v-2.5M16 21v-2.5M8 7h.01M16 7h.01"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.3"/><circle cx="18" cy="19" r="2.3"/><path d="M6 7.5v3.2a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3v0"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></symbol>
+  <symbol id="i-chairs" viewBox="0 0 24 24"><circle cx="9" cy="8" r="2.6"/><path d="M4.5 20v-2a4.5 4.5 0 0 1 9 0v2"/><circle cx="17" cy="10" r="2"/><path d="M15.5 20v-1.5a3.5 3.5 0 0 1 4.9-3.2"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7.2 12.2V6.4a1.5 1.5 0 0 1 3 0v4.4m0-5.2V4.2a1.5 1.5 0 0 1 3 0v6.7m0-4.6a1.5 1.5 0 0 1 3 0v5.1m0-2.2a1.5 1.5 0 0 1 3 0v5.1c0 3.9-2.2 6.5-5.7 6.5h-1.4c-1.6 0-3.1-.8-4-2.1l-3.3-4.8a1.6 1.6 0 0 1 2.3-2.2l1.8 1.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l4.8 4.8L19.5 7"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5l5 5-5 5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5Z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 9c2-3 4-3 6 0s4 3 6 0 4-3 6 0M2 15c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/></symbol>
+</svg>
+
+<div class="page">
+  <div class="stage">
+    <!-- Pôster: só no desktop. Some no celular. -->
+    <aside class="poster" aria-label="Sobre o Partiu">
+      <div class="poster-brand">
+        <span class="brand">
+          <svg class="brand-mark" style="color:var(--ink)" aria-hidden="true"><use href="#mk"/></svg>
+          <span class="brand-word">partiu<span class="brand-dot">.</span></span>
+        </span>
+        <span class="eyebrow">protótipo · rio</span>
+      </div>
+      <p class="poster-kicker">mobilidade que fala como gente</p>
+      <h1 class="poster-title">A janela<br>é a <em>promessa.</em></h1>
+      <p class="poster-copy"><strong>Partiu</strong> não finge saber o minuto exato. Mostra a faixa em que seu ônibus deve chegar, escuta quem está no ponto e deixa gente de verdade decidir o que vira aviso. <strong>Mesma cidade. Outra conversa.</strong></p>
+      <nav class="chairs-list" aria-label="Ver as três cadeiras do Partiu">
+        <a class="chair-row is-active" href="/static/passageiro.html" aria-current="page">
+          <span class="chair-n">01</span>
+          <span class="chair-text"><b>Quem espera</b><small>vê a janela, avisa que está aqui e conta o que só ela viu.</small></span>
+          <span class="chair-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="chair-row" href="/static/motorista.html">
+          <span class="chair-n">02</span>
+          <span class="chair-text"><b>Quem dirige</b><small>vê quantas pessoas esperam. Só o número, sem nome.</small></span>
+          <span class="chair-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="chair-row" href="/static/cco.html">
+          <span class="chair-n">03</span>
+          <span class="chair-text"><b>Quem decide</b><small>revisa o que a IA levantou e escolhe o que o público fica sabendo.</small></span>
+          <span class="chair-arrow" aria-hidden="true">↗</span>
+        </a>
+      </nav>
+      <div class="poster-foot">
+        <span class="palette" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>replay de sábado real · horário simulado</span>
+      </div>
+    </aside>
+
+    <!-- O app (celular no desktop, tela inteira no celular). -->
+    <main class="phone" aria-label="Aplicativo Partiu — quem espera">
+      <header class="app-header">
+        <div class="topbar">
+          <a class="brand-btn" href="/static/passageiro.html" aria-label="Partiu, voltar para quem espera">
+            <span class="brand">
+              <svg class="brand-mark" style="color:var(--ink)" aria-hidden="true"><use href="#mk"/></svg>
+              <span class="brand-word">partiu<span class="brand-dot">.</span></span>
+            </span>
+          </a>
+          <div class="vel" role="group" aria-label="Velocidade do relógio simulado">
+            <button type="button" class="btn-vel" data-vel="1" aria-pressed="false" title="Tempo real">1×</button>
+            <button type="button" class="btn-vel" data-vel="10" aria-pressed="false" title="Dez vezes mais rápido">10×</button>
+            <button type="button" class="btn-vel" data-vel="30" aria-pressed="false" title="Trinta vezes mais rápido">30×</button>
+            <button type="button" class="btn-reiniciar" data-reiniciar title="Voltar o relógio para o início do replay" aria-label="Reiniciar o replay">↻</button>
+          </div>
+        </div>
+        <!-- Selo do horário simulado: fixo, sempre visível. Os botões 1× / 10× / 30× na barra acima mudam a velocidade do relógio. -->
+        <div class="selo" role="status" aria-label="Horário simulado">
+          <span class="selo-texto">
+            <span class="sim-dot" data-sim-dot aria-hidden="true"></span>
+            Replay de sábado real · horário simulado <b data-hora>--:--</b><span class="fim-replay" data-fim hidden> · fim do replay</span>
+          </span>
+          <div class="progresso" aria-hidden="true"><div class="progresso__barra" data-progresso></div></div>
+        </div>
+      </header>
+      <p class="status-global" data-status-global hidden></p>
+
+      <div class="app-body" id="app-body">
+        <section class="screen" aria-labelledby="rider-title">
+          <div class="screen-pad">
+
+            <div class="rider-top">
+              <div class="rider-meta">
+                <p class="eyebrow"><span class="bar" aria-hidden="true"></span><span id="rider-kicker">escolha a linha e o ponto</span></p>
+                <button class="text-btn" type="button" data-toggle-linha aria-expanded="true" aria-controls="linha-corpo">
+                  <span data-toggle-linha-texto>ver linha</span> <svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg>
+                </button>
+              </div>
+              <div class="rider-title-row">
+                <h1 class="display" id="rider-title">Para onde <span class="hl">você vai?</span></h1>
+              </div>
+              <p class="rider-sub" id="rider-sub" hidden></p>
+            </div>
+
+            <!-- 1, 2 e 3: linha, sentido, ponto e o mapa (seção "ver linha", abre e fecha). -->
+            <section class="linha-box" id="ver-linha" aria-labelledby="titulo-linha">
+              <div class="linha-head">
+                <p class="eyebrow" id="titulo-linha"><span class="bar" aria-hidden="true"></span>linha e ponto</p>
+                <span class="tiny">toque num ponto do mapa ou da lista</span>
+              </div>
+              <div class="linha-corpo" id="linha-corpo">
+                <div>
+                  <label class="rotulo-campo" for="linha">Linha</label>
+                  <select id="linha" class="campo"><option value="">Carregando linhas…</option></select>
+                </div>
+                <div class="sentidos" id="sentidos" role="group" aria-label="Sentido da linha"></div>
+                <div id="campo-ponto" hidden>
+                  <label class="rotulo-campo" for="ponto" id="lbl-ponto">Ponto de ônibus</label>
+                  <select id="ponto" class="campo"></select>
+                </div>
+                <div class="mapa-wrap">
+                  <div id="mapa" role="application" aria-label="Mapa da linha com pontos e ônibus"></div>
+                  <div id="mapa-aviso" class="mapa-aviso">Escolha uma linha para ver o mapa</div>
+                </div>
+                <div class="legenda" aria-hidden="true">
+                  <span><i class="lg-tracado"></i> traçado e pontos</span>
+                  <span><i class="lg-seu"></i> seu ponto</span>
+                  <span><i class="lg-onibus"></i> ônibus agora</span>
+                </div>
+                <ol id="lista-pontos" class="rota-lista" aria-label="Pontos da linha"></ol>
+                <p id="status-linha" class="status" role="status"></p>
+              </div>
+            </section>
+
+            <!-- 4: a previsão como janela. -->
+            <article class="arrival" id="chegada" aria-labelledby="arrival-heading" hidden>
+              <div class="arrival-top">
+                <span class="route-pill"><b id="route-num">—</b><span id="route-destino">—</span></span>
+                <span class="replay-pill is-playing" data-replay-pill><span class="rp-dot" aria-hidden="true"></span><span data-replay-texto>GPS em replay</span></span>
+              </div>
+              <h2 class="arrival-kicker" id="arrival-heading"><span id="arrival-kicker">chega entre</span></h2>
+              <div class="arrival-big" id="arrival-big"><span id="arrival-low">–</span><span class="dash" aria-hidden="true">–</span><span id="arrival-high">–</span><span class="unit">min</span></div>
+              <div class="arrival-closed" id="arrival-closed" hidden>
+                <strong id="closed-title">Nenhum ônibus previsto nos próximos 45 min</strong>
+                <span id="closed-copy">Quando o GPS de um ônibus desta linha aparecer no replay, a janela abre aqui.</span>
+              </div>
+              <p class="arrival-clock" id="arrival-clock"></p>
+              <p class="sr-only" id="arrival-announcer" aria-live="polite"></p>
+              <div class="window-wrap" id="window-wrap">
+                <div class="window" id="arrival-window" role="img" aria-label="Janela de chegada numa régua de 20 minutos.">
+                  <div class="window-track" aria-hidden="true"></div>
+                  <div class="window-band" id="window-band" style="left:0;width:0" aria-hidden="true"></div>
+                  <span class="window-tick tick-0" style="left:0" aria-hidden="true"></span>
+                  <span class="window-tick" id="tick-low" style="left:0" aria-hidden="true"></span>
+                  <span class="window-tick" id="tick-high" style="left:0" aria-hidden="true"></span>
+                  <span class="window-tick tick-end" style="left:100%" aria-hidden="true"></span>
+                  <span class="window-label first" aria-hidden="true">agora</span>
+                  <span class="window-label strong lime" id="tick-low-label" style="left:0" aria-hidden="true"></span>
+                  <span class="window-label strong" id="tick-high-label" style="left:0" aria-hidden="true"></span>
+                  <span class="window-label last" id="tick-end-label" aria-hidden="true">20 min</span>
+                </div>
+              </div>
+              <div class="window-caption">
+                <span class="left"><span class="wc-dot" aria-hidden="true"></span><span>não é promessa: é onde a gente aposta hoje.</span></span>
+                <span class="right" id="updated-at"></span>
+              </div>
+              <div class="arrival-actions">
+                <button class="ghost-on-dark" type="button" id="why-toggle" aria-expanded="false" aria-controls="why-panel">
+                  por que essa janela? <svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg>
+                </button>
+                <a class="ghost-on-dark" id="ver-motorista" href="#" hidden>ver tela do motorista <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+              </div>
+              <div class="why-panel" id="why-panel" hidden>
+                <p>A faixa vem da última posição do ônibus no GPS e do tempo típico do caminho até aqui. Ela é larga de propósito.</p>
+                <ul class="why-list" id="why-list"></ul>
+                <p class="why-doubt"><b>A IA não sabe:</b> se o ônibus está lotado, se a porta vai abrir ou se o sinal vai mudar. A janela assume esse risco pra você.</p>
+              </div>
+              <p class="status" id="status-previsao" role="status"></p>
+            </article>
+
+            <!-- Recado da operação: só o que um operador do CCO aceitou ou ajustou. Lista vazia → nada. -->
+            <div class="avisos" id="avisos" aria-live="polite"></div>
+            <div class="avisos" id="avisos-agenda" aria-live="polite"></div>
+
+            <!-- 5: tô aqui (sinal ao motorista). -->
+            <section class="here" id="here-card" aria-labelledby="here-title" hidden>
+              <div class="here-top">
+                <p class="eyebrow ink-eye"><span class="bar" aria-hidden="true"></span>seu sinal no ponto</p>
+                <span class="here-stamp" id="here-stamp" hidden>na cabine</span>
+              </div>
+              <h2 id="here-title">Tem gente esperando. Diz que você também.</h2>
+              <div class="here-row">
+                <div class="waiting">
+                  <span class="pips" id="rider-pips" aria-hidden="true"></span>
+                  <span class="waiting-copy"><strong id="rider-waiting-count">—</strong><span id="rider-waiting-sub">esperando neste ponto</span></span>
+                </div>
+                <span class="privacy"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>só a contagem chega na cabine</span>
+              </div>
+              <div class="here-acess" id="acessibilidade" role="group" aria-label="Necessidades de acessibilidade (opcional)">
+                <button type="button" class="chip" data-acess="rampa" aria-pressed="false">♿ Preciso de rampa</button>
+                <button type="button" class="chip" data-acess="carrinho" aria-pressed="false">👶 Estou com carrinho de bebê</button>
+              </div>
+              <div id="sinal-acao"></div>
+              <p class="status" id="status-sinal" role="status"></p>
+            </section>
+
+            <!-- 6: perguntas do agente (o que só quem está no ponto viu). -->
+            <div id="perguntas" aria-live="polite"></div>
+            <p class="status" id="status-perguntas" role="status"></p>
+
+            <!-- Depois dele: os próximos ônibus, com janelas cada vez mais largas. -->
+            <section class="next-buses" id="proximos" aria-labelledby="next-title" hidden>
+              <div class="section-head">
+                <h2 id="next-title">Depois dele</h2>
+                <button class="text-btn" type="button" data-abrir-linha>a linha inteira <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              </div>
+              <div class="bus-list" id="bus-list"></div>
+              <p class="range-note">Quando a gente sabe menos, a janela abre mais. É de propósito.</p>
+            </section>
+            <!-- Agenda da semana: página própria. -->
+            <a class="agenda-link" href="/static/agenda.html">
+              <span><b>Programar minha semana</b><small>avisos antes dos dias e horas em que você pega ônibus</small></span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+            </a>
+
+            <!-- 7: as outras cadeiras (link discreto para o CCO). -->
+            <section class="behind" aria-labelledby="behind-title">
+              <div class="behind-head">
+                <p class="eyebrow"><span class="bar" aria-hidden="true"></span>do outro lado do sinal</p>
+                <span class="behind-wave" aria-hidden="true"><svg class="icon"><use href="#i-wave"/></svg></span>
+              </div>
+              <h2 id="behind-title">Seu “tô aqui” não some no vácuo.</h2>
+              <p class="behind-copy">Ele chega na cabine como número. A sua resposta chega na operação como sinal. Gente revisa o que a IA levanta.</p>
+              <div class="behind-grid">
+                <a class="behind-link" href="/static/motorista.html">
+                  <span class="behind-n">02</span>
+                  <span class="behind-txt"><b>Quem dirige</b><span id="teaser-driver">vê quantas pessoas esperam no próximo ponto</span></span>
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+                </a>
+                <a class="behind-link" href="/static/cco.html">
+                  <span class="behind-n">03</span>
+                  <span class="behind-txt"><b>Quem decide</b><span>revisa os alertas que a IA preparou</span></span>
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+                </a>
+              </div>
+              <p class="behind-foot">a janela é a mesma para todo mundo. o que cada um vê é diferente.</p>
+            </section>
+
+            <footer class="rodape">
+              <span>Operação:</span>
+              <a href="/static/cco.html">painel do CCO</a>
+              <a href="/static/motorista.html">tela do motorista</a>
+            </footer>
+          </div>
+        </section>
+      </div>
+
+      <nav class="role-dock" aria-label="Trocar de cadeira">
+        <a class="is-active" href="/static/passageiro.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg>Espera</a>
+        <a href="/static/motorista.html"><svg class="icon" aria-hidden="true"><use href="#i-bus"/></svg>Direção</a>
+        <a href="/static/cco.html"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Operação</a>
+      </nav>
+      <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    </main>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="/static/app.js?v=3"></script>
+<script src="/static/passageiro.js?v=3"></script>
+</body>
+</html>

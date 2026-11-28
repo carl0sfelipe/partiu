@@ -1,4 +1,4 @@
-/* Partiu — tela de quem espera (index.html).
+/* Partiu — tela de quem espera (passageiro.html).
  * Linha → sentido → ponto (lista ou mapa), a previsão como JANELA, sinal "tô aqui",
  * perguntas da IA, os próximos ônibus e o recado da operação.
  * Tudo que depende do tempo manda t = instante simulado (Partiu.Relogio.t()).
@@ -629,6 +629,7 @@
   // ---------------------------------------------------------------- agenda da semana (opcional)
   function diasMarcados() { return Object.keys(estado.diasAgenda).filter(function (d) { return estado.diasAgenda[d]; }); }
   function renderAgenda() {
+    if (!el.agendaLista) return;   // a agenda agora tem página própria (agenda.html)
     var DIAS = { seg: 'seg', ter: 'ter', qua: 'qua', qui: 'qui', sex: 'sex', sab: 'sáb', dom: 'dom' };
     $$('#agenda-dias .chip').forEach(function (c) {
       var on = !!estado.diasAgenda[c.getAttribute('data-dia')];
@@ -651,6 +652,7 @@
     }).join('');
   }
   function renderProgresso(p) {
+    if (!el.agendaProgresso) return;
     var c = p.creditos_jae || {};
     el.agendaProgresso.innerHTML = 'Nível: <b>' + esc(p.nivel) + '</b> · Sinais dados: <b>' + esc(p.sinais) + '</b> · Respostas: <b>' + esc(p.respostas) + '</b>' +
       ' · Créditos Jaé (simulado): <b>' + esc(c.confirmado || 0) + '</b> confirmado' + plural(c.confirmado || 0, '', 's') + ', <b>' + esc(c.pendente || 0) + '</b> pendente' + plural(c.pendente || 0, '', 's') +
@@ -739,15 +741,15 @@
     }
     if (ev.target.closest('[data-reabrir]')) { estado.ignoradas = []; renderPerguntas(); }
   });
-  el.agendaDias.addEventListener('click', function (ev) {
+  if (el.agendaDias) el.agendaDias.addEventListener('click', function (ev) {
     var c = ev.target.closest('[data-dia]');
     if (!c) return;
     var d = c.getAttribute('data-dia');
     estado.diasAgenda[d] = !estado.diasAgenda[d];
     renderAgenda();
   });
-  $('#agenda-salvar').addEventListener('click', salvarAgenda);
-  el.agendaLista.addEventListener('click', function (ev) {
+  if ($('#agenda-salvar')) $('#agenda-salvar').addEventListener('click', salvarAgenda);
+  if (el.agendaLista) el.agendaLista.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-apagar-agenda]');
     if (b) apagarAgenda(Number(b.getAttribute('data-apagar-agenda')));
   });
