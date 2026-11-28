@@ -1115,3 +1115,32 @@ textarea.campo{resize:vertical;min-height:96px}
 #ver-motorista{display:none!important}
 /* no palco, cada tela não aponta para as outras (elas estão ao lado) nem repete o relógio do topo */
 .embed .behind,.embed .rodape,.embed .role-crumbs,.embed .selo,.embed .operator-rel .text-btn{display:none!important}
+
+/* ---------- celular: palco usável ---------- */
+.embed .app-header{display:none!important}           /* o palco já tem marca e relógio */
+@media (max-width:600px){
+  .palco-pagina{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+  .palco-topo{flex-wrap:nowrap;flex-direction:column;align-items:stretch;gap:6px;padding:8px 12px}
+  .palco-marca .brand-mark{width:26px;height:26px}
+  .palco-marca .brand-word{font-size:20px}
+  .palco-ctrl{flex-wrap:nowrap;overflow-x:auto;gap:8px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .palco-ctrl::-webkit-scrollbar{display:none}
+  .palco-ctrl > *{flex:0 0 auto}
+  .palco-hora{font-size:11px}
+  .palco-hora .palco-prog{display:none}
+  .palco-hora{white-space:nowrap}
+  .palco-chuva span{display:none}
+  .palco-chuva button,.palco-ctrl .btn-vel,.palco-ctrl .btn-reiniciar{padding:6px 9px;min-height:34px}
+  [data-demo]{padding:8px 12px!important;font-size:13px!important;min-height:34px}
+  .palco-abas{padding:6px 12px 0;position:relative;z-index:2}
+  .palco-abas button{padding:8px}
+  .palco-grade{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 0 0}
+  .palco-col.ativo{flex:1;min-height:0;display:flex;flex-direction:column}
+  .palco-rotulo{display:none}
+  .moldura-cel,.moldura-monitor,.moldura-tela{flex:1;min-height:0;height:auto!important;width:100%;max-width:none}
+  .moldura-monitor{display:flex}
+  .palco-roteiro{display:none}
+  .palco-demo{bottom:8px;font-size:13px;padding:10px 10px 10px 12px}
+}
+@media (max-width:600px){.palco-hora-txt{display:none}}
+@media (max-width:600px){.palco-topo{position:relative}.palco-topo [data-demo]{position:absolute;right:12px;top:7px}}
