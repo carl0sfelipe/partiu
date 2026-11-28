@@ -1111,3 +1111,7 @@ textarea.campo{resize:vertical;min-height:96px}
 .palco-demo-on .palco-roteiro{display:none}
 .brand-tld{font-weight:500;opacity:.55;letter-spacing:-.01em}
 @media (max-width:1240px){.palco-demo [data-demo-ant]{right:118px}.palco-demo [data-demo-prox]{right:70px}}
+/* coerência: a tela do motorista já está no palco e tem a própria página */
+#ver-motorista{display:none!important}
+/* no palco, cada tela não aponta para as outras (elas estão ao lado) nem repete o relógio do topo */
+.embed .behind,.embed .rodape,.embed .role-crumbs,.embed .selo,.embed .operator-rel .text-btn{display:none!important}

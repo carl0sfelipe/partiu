@@ -7,7 +7,7 @@
 <title>Partiu — painel do CCO</title>
 <meta name="description" content="Partiu — painel do operador do CCO: alertas do detector, triagem da IA e decisão humana. Nada vai ao ar sozinho. Replay de um sábado real com horário simulado.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23062E2B'/%3E%3Cpath d='M16 47C23 33 24 17 47 17' fill='none' stroke='%23DDF45B' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='47' r='6' fill='%23FFC94A'/%3E%3Ccircle cx='47' cy='17' r='6' fill='%23FFFCF4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/static/estilo.css?v=14">
+<link rel="stylesheet" href="/static/estilo.css?v=15">
 </head>
 <body class="monitor">
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -41,7 +41,7 @@
       <h1 class="poster-title">A IA aponta.<br><em>Gente decide.</em></h1>
       <p class="poster-copy">Ela reúne sinais do GPS em replay e das respostas de quem espera. A operação <strong>revisa, edita e escolhe</strong> o que a cidade fica sabendo. <strong>Nada vai ao ar sozinho.</strong></p>
       <nav class="chairs-list" aria-label="Ver as três cadeiras do Partiu">
-        <a class="chair-row" href="/">
+        <a class="chair-row" href="/static/passageiro.html">
           <span class="chair-n">01</span>
           <span class="chair-text"><b>Quem espera</b><small>vê a janela, avisa que está aqui e conta o que só ela viu.</small></span>
           <span class="chair-arrow" aria-hidden="true">↗</span>
@@ -95,7 +95,7 @@
         <section class="screen operator-screen" aria-labelledby="operator-title">
           <div class="role-pad">
             <div class="role-crumbs">
-              <a class="back-chip light-chip" href="/"><span aria-hidden="true">←</span> voltar a quem espera</a>
+              <a class="back-chip light-chip" href="/"><span aria-hidden="true">←</span> voltar ao início</a>
               <span class="chair-tag on-paper">sala de controle</span>
             </div>
             <p class="eyebrow"><span class="bar" aria-hidden="true"></span>mesa da operação · CCO</p>
@@ -176,7 +176,7 @@
               <p class="eyebrow">a mesma cidade, outra cadeira</p>
               <div class="op-rel-actions">
                 <a class="text-btn" href="/static/motorista.html">ver o painel do motorista <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-                <a class="text-btn" href="/">voltar para quem espera <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+                <a class="text-btn" href="/static/passageiro.html">ir para quem espera <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
               </div>
               <p class="op-disclaimer">Partiu é um protótipo independente. Linhas, pontos e horários vêm do replay de um sábado real; a hora é simulada.</p>
             </div>
@@ -185,7 +185,7 @@
       </div>
 
       <nav class="role-dock" aria-label="Trocar de cadeira">
-        <a href="/"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg>Espera</a>
+        <a href="/static/passageiro.html"><svg class="icon" aria-hidden="true"><use href="#i-hand"/></svg>Espera</a>
         <a href="/static/motorista.html"><svg class="icon" aria-hidden="true"><use href="#i-bus"/></svg>Direção</a>
         <a class="is-active" href="/static/cco.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Operação</a>
       </nav>
@@ -194,7 +194,7 @@
   </div>
 </div>
 
-<script src="/static/app.js?v=14"></script>
-<script src="/static/cco.js?v=14"></script>
+<script src="/static/app.js?v=15"></script>
+<script src="/static/cco.js?v=15"></script>
 </body>
 </html>
