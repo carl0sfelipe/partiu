@@ -60,18 +60,40 @@
     pagina.setAttribute('data-foco', nome);
     if (getComputedStyle($('.palco-abas')).display !== 'none') trocarAba(nome);
   }
+  // Rola só o contêiner de dentro do iframe (scrollIntoView também rolaria a página do palco e escondia a barra da demo).
+  function centralizar(el) {
+    var c = el.parentElement;
+    while (c && !(c.scrollHeight > c.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(c).overflowY))) c = c.parentElement;
+    if (!c) return;
+    var r = el.getBoundingClientRect(), rc = c.getBoundingClientRect();
+    c.scrollTo({ top: c.scrollTop + (r.top - rc.top) - (c.clientHeight - r.height) / 2, behavior: 'smooth' });
+  }
   // Auto-scroll: leva a página até a tela do passo e, dentro dela, até o elemento onde a coisa acontece.
   function rolar(onde, seletor) {
-    var f = tela(onde);
-    if (f) try { f.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { /* ignora */ }
     if (!seletor) return;
     var tentativas = 0;
     (function vai() {
       var d = doc(onde), el = null;
       if (d) seletor.split(',').some(function (s) { el = d.querySelector(s.trim()); return el && el.offsetParent !== null; });
-      if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); } }
+      if (el) centralizar(el);
       if (++tentativas < 4) setTimeout(vai, 1200);   // o conteúdo é redesenhado a cada ciclo: insiste um pouco
     })();
+  }
+  // Antes de um toque: rola até o botão, acende um anel nele e espera o público ver.
+  async function mostrarToque(onde, seletor, ms) {
+    var d = doc(onde); if (!d) return;
+    if (!d.getElementById('demo-alvo-css')) {
+      var st = d.createElement('style'); st.id = 'demo-alvo-css';
+      st.textContent = '.demo-alvo{outline:4px solid #F2674C!important;outline-offset:3px;border-radius:14px;animation:demoPulso 0.9s ease-in-out infinite}' +
+        '@keyframes demoPulso{50%{outline-color:rgba(242,103,76,.25);outline-offset:8px}}';
+      d.head.appendChild(st);
+    }
+    var el = d.querySelector(seletor);
+    if (!el) return;
+    centralizar(el);
+    el.classList.add('demo-alvo');
+    await pausa(ms || 2500);
+    el.classList.remove('demo-alvo');
   }
   var ALVO = {
     1: ['passageiro', '#chegada'],
@@ -165,6 +187,8 @@
 
       // 2. tô aqui (o botão é redesenhado a cada atualização: procura de novo e confere que o sinal ficou ativo)
       if (!ativo(tk)) return;
+      await mostrarToque('passageiro', '[data-enviar]', 3000);
+      if (!ativo(tk)) return;
       await clicarTogAqui(tk);
       legenda(2, '<b>“Tô aqui”</b>: a cabine recebe só a contagem do ponto. <b>Nenhum dado pessoal.</b>', 'passageiro');
       await pausa(7000);
@@ -187,6 +211,8 @@
       await pausa(8000);
 
       // 5. resposta → triagem → decisão humana
+      if (!ativo(tk)) return;
+      await mostrarToque('passageiro', '[data-responder][data-texto^="Passou direto"]', 2500);
       if (!ativo(tk)) return;
       var responder = doc('passageiro').querySelector('[data-responder][data-texto^="Passou direto"]');
       if (responder) responder.click();
