@@ -132,7 +132,7 @@
   document.addEventListener('partiu:alertas', function (ev) { atualizar(ev.detail); });
 
   // ---------------------------------------------------------------- planejamento da semana (destaque)
-  var ACOES = { aumentar: 'Reforçar', criar: 'Criar viagem', reduzir: 'Voltar ao mínimo' };
+  var ACOES = { aumentar: 'Linha extra', criar: 'Linha extra', reduzir: 'Voltar ao mínimo' };
   async function carregarPlano(ia) {
     var q = function (k) { return document.querySelector('[data-plan="' + k + '"]'); };
     try {
@@ -161,7 +161,7 @@
     b.disabled = true;
     try {
       await api('/api/planejamento-semana/decisao', { metodo: 'POST', corpo: { chave: b.getAttribute('data-k'), decisao: b.getAttribute('data-plan-dec') } });
-      P.toast(b.getAttribute('data-plan-dec') === 'aceitou' ? 'Reforço aceito e registrado.' : 'Recomendação rejeitada e registrada.');
+      P.toast(b.getAttribute('data-plan-dec') === 'aceitou' ? 'Linha extra aceita e registrada.' : 'Recomendação rejeitada e registrada.');
       carregarPlano(false);
     } catch (e) { P.toast(e.message); b.disabled = false; }
   });
