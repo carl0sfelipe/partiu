@@ -226,3 +226,17 @@ def chuva_info():
     return {"areas": AREAS, "previsao_real_hoje": previsao_real(),
             "cenarios": {"sem chuva": 0, "fraca": 2, "moderada": 10, "forte": 30},
             "aviso": "O sábado do replay foi seco; a chuva na demo é um cenário simulado passado em chuva_mm."}
+
+
+@S.app.get("/api/avisos")
+def avisos_publicos(servico: str, t: float):
+    """Recados da operação para o passageiro: só alertas que um operador aceitou ou ajustou
+    e cuja triagem recomendou avisar. Nada vai a público sem revisão humana."""
+    S.janela(t)
+    with S.db() as c:
+        rows = c.execute("""select e.id_evento, e.tipo, e.t_sim, coalesce(nullif(d.texto_final,''), t.texto_sugerido) as texto,
+                                   d.decidido_em, t.nivel_comunicacao
+                            from eventos e join decisoes d using (id_evento) join triagens t using (id_evento)
+                            where e.servico=? and e.t_sim<=? and d.decisao_humana in ('aceitou','ajustou')
+                              and t.recomendacao='avisar' order by e.t_sim desc limit 5""", (servico, t)).fetchall()
+    return [dict(r) for r in rows if r["texto"]]

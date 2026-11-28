@@ -43,7 +43,16 @@ cat "$DIR"/*.html "$DIR"/*.js 2>/dev/null | grep -qi "horário simulado" && ok "
 grep -qi "leaflet" "$DIR/index.html" 2>/dev/null && ok "Leaflet no index.html" || falha "index.html sem Leaflet"
 [ -e "$DIR/package.json" ] && falha "não use npm/package.json (BRIEF: sem build)"
 
-# 6. opcional: servidor de pé
+# 6. redesign (REDESIGN.md)
+PROD=$(ls "$DIR"/*.html "$DIR"/*.js "$DIR"/*.css 2>/dev/null | grep -v referencia-design.html)
+cat $PROD | grep -q "#DDF45B\|#ddf45b" && ok "paleta da referência (lime)" || falha "paleta da referência ausente (#DDF45B)"
+cat $PROD | grep -q "#062E2B\|#062e2b" && ok "paleta da referência (ink)" || falha "paleta da referência ausente (#062E2B)"
+cat $PROD | grep -qi "janela" && ok "conceito de janela" || falha "falta o conceito de janela"
+[ -s "$DIR/index.html" ] && confere index.html /api/avisos
+inventados=$(cat $PROD | grep -oiE "Praia do Vidro|Amendoeira|Maré Alta|Gaivotas|Rua do Açúcar|Bica do Cedro" | sort -u | tr '\n' ',')
+[ -z "$inventados" ] && ok "sem nomes inventados da referência" || falha "nomes inventados nas páginas: $inventados"
+
+# 7. opcional: servidor de pé
 URL="${PARTIU_URL:-http://127.0.0.1:8765}"
 if curl -s -m 2 "$URL/api/saude" >/dev/null 2>&1; then
   for p in index.html motorista.html cco.html app.js; do
