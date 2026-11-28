@@ -1166,3 +1166,19 @@ textarea.campo{resize:vertical;min-height:96px}
 .a-bordo-lbl{color:var(--teal-muted)!important;margin-top:12px}
 .a-bordo .campo{background:var(--deep);color:var(--paper);border-color:var(--line-dark)}
 .a-bordo-lot{font-size:12.5px;color:var(--teal-muted);margin:10px 0}
+/* ---------- cenas da demo (uma funcionalidade por vez) ---------- */
+.palco-cenas{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 24px;background:var(--ink);color:var(--paper)}
+.palco-cenas-tit{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--lime);margin-right:4px}
+.palco-cenas button{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,252,244,.25);background:rgba(255,252,244,.06);color:var(--paper);
+  border-radius:999px;padding:8px 14px;font:600 13px var(--sans);cursor:pointer}
+.palco-cenas button b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--lime);color:var(--ink);font-size:11px}
+.palco-cenas button:hover{background:rgba(221,244,91,.15)}
+.palco-cenas button.ativo{background:var(--lime);color:var(--ink)}
+.palco-cenas button.ativo b{background:var(--ink);color:var(--lime)}
+.palco-cenas button:disabled:not(.ativo){opacity:.45;cursor:default}
+@media (max-width:600px){
+  .palco-cenas{flex-wrap:nowrap;overflow-x:auto;padding:6px 12px;scrollbar-width:none}
+  .palco-cenas::-webkit-scrollbar{display:none}
+  .palco-cenas button{flex:0 0 auto;padding:6px 10px;font-size:12px}
+  .palco-cenas-tit{display:none}
+}
