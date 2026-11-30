@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 from . import servidor as S
-from .agentes import agente_pergunta, agente_triagem, tem_llm
+from .agentes import agente_pergunta, agente_triagem, tem_llm, ia_simulada
 from .detector import detecta, trajetoria
 from .gtfs import iso
 from .jae import parou_com_jae
@@ -185,7 +185,7 @@ def alertas(t: float, servico: Optional[str] = None, chuva_mm: float = 0.0):
         prop = {"texto": pend["texto"], "opcoes": json.loads(pend["opcoes"]), "destinatarios": pend["n"]} if pend else None
         out.append({"evento": e, "respostas": [x for x in respostas(e["id_evento"]) if x["resposta"]],
                     "triagem": tr, "decisao": dec.get(e["id_evento"]), "pergunta_proposta": prop})
-    return {"ia_ativa": tem_llm(), "alertas": out, "total_pendentes": len(pend_todos)}
+    return {"ia_ativa": tem_llm() or ia_simulada(), "alertas": out, "total_pendentes": len(pend_todos)}
 
 
 class Decisao(BaseModel):

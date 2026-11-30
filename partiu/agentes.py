@@ -16,7 +16,26 @@ from pydantic import BaseModel
 
 MODELO_PERGUNTA = os.environ.get("PARTIU_MODELO_PERGUNTA", "claude-opus-5-5")
 MODELO_TRIAGEM = os.environ.get("PARTIU_MODELO_TRIAGEM", "claude-opus-5-5")
-FALLBACK = "regras-fallback"
+# PARTIU_LLM=simulado: nenhuma chamada a modelo; a política por regras escreve em linguagem natural variada,
+# como um agente faria, e se identifica como "agente-simulado" (demo sem custo e sem chave).
+SIMULADO = os.environ.get("PARTIU_LLM") == "simulado"
+FALLBACK = "agente-simulado" if SIMULADO else "regras-fallback"
+
+
+def ia_simulada():
+    return SIMULADO
+
+
+def _varia(evento, opcoes):
+    """Escolhe uma redação estável por evento (o mesmo evento sempre lê igual)."""
+    import hashlib
+    h = int(hashlib.sha1(evento["id_evento"].encode()).hexdigest(), 16)
+    return opcoes[h % len(opcoes)]
+
+
+def _hora_rio(evento):
+    try: return f"{(int(evento['detectado_em'][11:13]) - 3) % 24:02d}h{evento['detectado_em'][14:16]}"
+    except Exception: return "agora"
 
 
 def provedor():
@@ -24,6 +43,7 @@ def provedor():
     PARTIU_LLM força um dos dois."""
     forcado = os.environ.get("PARTIU_LLM")
     if forcado in ("zai", "anthropic"): return forcado
+    if forcado == "simulado": return None
     if os.environ.get("ZAI_API_KEY"): return "zai"
     if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"): return "anthropic"
     return None
@@ -205,7 +225,10 @@ def _pergunta_zai(evento, contexto):
 
 def _pergunta_por_regras(evento, contexto):
     if evento["tipo"] in ("possivel_alagamento", "parado") and contexto["candidatos"] and not contexto["respostas"](evento["id_evento"]):
-        pid = contexto["cria_pergunta"](contexto["candidatos"][0], "Seu ônibus está parado ou bem devagar. O que está acontecendo?",
+        pid = contexto["cria_pergunta"](contexto["candidatos"][0], _varia(evento, [
+            f"Seu ônibus está andando bem devagar desde {_hora_rio(evento)}. Daí de dentro, o que você está vendo?",
+            "O GPS mostra seu ônibus quase parado numa área que costuma alagar. O que está acontecendo aí?",
+            "Percebi que o ônibus travou. Você consegue ver o motivo pela janela?"]),
                                         ["Alagamento", "Trânsito", "Acidente", "Não sei"], FALLBACK)
         return {"decisao": "perguntou", "pergunta_id": pid, "motivo": "ônibus lento com passageiro a bordo", "modelo": FALLBACK, "passos": []}
     if evento["tipo"] != "passou_direto" or not contexto["candidatos"]:
@@ -213,7 +236,10 @@ def _pergunta_por_regras(evento, contexto):
     if contexto["respostas"](evento["id_evento"]):
         return {"decisao": "nao_perguntou", "motivo": "já perguntado", "modelo": FALLBACK, "passos": []}
     sessao = contexto["candidatos"][0]
-    pid = contexto["cria_pergunta"](sessao, f"O ônibus {evento['id_veiculo']} acabou de passar no seu ponto. Ele parou pra você?",
+    pid = contexto["cria_pergunta"](sessao, _varia(evento, [
+        f"O ônibus {evento['id_veiculo']} acabou de passar no seu ponto. Ele parou pra você?",
+        f"Vi pelo GPS que o {evento['servico']} passou pelo seu ponto às {_hora_rio(evento)}. Ele parou?",
+        f"Você deu sinal e o {evento['id_veiculo']} passou agora. Conseguiu embarcar?"]),
                                     ["Parou e eu embarquei", "Passou direto", "Não vi"], FALLBACK)
     return {"decisao": "perguntou", "pergunta_id": pid, "motivo": "passou direto com sinal ativo", "modelo": FALLBACK, "passos": []}
 
@@ -285,8 +311,13 @@ def _triagem_por_regras(evento, respostas):
     if tipo == "passou_direto":
         conf = 0.85 if confirmou else 0.1 if negou else conf
         return dict(confianca=conf, recomendacao="nao_avisar", nivel_comunicacao="nenhum", texto_sugerido=None,
-                    justificativa=("Passageiro confirmou que o ônibus passou direto: falha para o CCO tratar com a operadora."
-                                   if confirmou else "Sem confirmação do passageiro."), modelo_triagem=FALLBACK)
+                    justificativa=(_varia(evento, [
+                        f"Quem estava no ponto confirmou que o {evento['id_veiculo']} passou sem parar. É falha de atendimento: vale acionar a operadora, não o público.",
+                        f"O GPS mostra o {evento['id_veiculo']} cruzando o ponto e o passageiro com sinal confirmou que ele não parou. Recomendo tratar com a operadora da linha {evento['servico']}.",
+                        "Resposta do passageiro bate com a trajetória do GPS: o ônibus não parou. Não é caso de aviso público; é registro para a fiscalização."])
+                        if confirmou else "O passageiro disse que o ônibus parou: o alerta perde força." if negou
+                        else "O GPS sugere que o ônibus não parou, mas ninguém no ponto confirmou ainda. Aguardo a resposta antes de pesar."),
+                    modelo_triagem=FALLBACK)
     if tipo == "possivel_alagamento":
         alag = sum(r.get("resposta") == "Alagamento" for r in respostas)
         outro = sum(r.get("resposta") in ("Trânsito", "Acidente") for r in respostas)
@@ -300,6 +331,12 @@ def _triagem_por_regras(evento, respostas):
     if tipo == "buraco":
         return dict(confianca=conf, recomendacao="avisar", nivel_comunicacao="alerta_generico",
                     texto_sugerido=f"Linha {evento['servico']} com intervalo acima do normal. Confira a previsão no app antes de sair.",
-                    justificativa="Intervalo muito acima da mediana da linha muda a espera no ponto.", modelo_triagem=FALLBACK)
+                    justificativa=_varia(evento, [
+                        f"{evento.get('descricao', '')} Quem espera nesse trecho vai demorar bem mais que o normal: vale um aviso geral.",
+                        "O intervalo entre ônibus está muito acima do típico da linha. Isso muda a decisão de quem vai sair de casa agora.",
+                        "Buraco grande na linha. Um aviso genérico ajuda as pessoas a planejar sem prometer horário."]), modelo_triagem=FALLBACK)
     return dict(confianca=round(conf * 0.6, 2), recomendacao="nao_avisar", nivel_comunicacao="nenhum", texto_sugerido=None,
-                justificativa="Evento isolado, sem efeito claro na espera do passageiro.", modelo_triagem=FALLBACK)
+                justificativa=_varia(evento, [
+                    "Ônibus andando juntos é comum e, sozinho, não muda muito a espera. Não recomendo avisar.",
+                    "Evento isolado no GPS, sem efeito claro para quem está no ponto. Fica registrado para a operação.",
+                    "Pelo que vejo, isso não altera a experiência do passageiro agora. Sem aviso público."]), modelo_triagem=FALLBACK)
