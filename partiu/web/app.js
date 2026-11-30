@@ -299,7 +299,7 @@
     if (avisoEl) { avisoEl.hidden = true; avisoEl.textContent = ''; }
     montarTopo();
     // No palco, links para outras telas abrem a página inteira, não dentro do iframe.
-    if (EMBED) document.querySelectorAll('a[href^="/"]').forEach(function (a) { a.setAttribute('target', '_top'); });
+    if (EMBED) document.querySelectorAll('a[href^="/"]').forEach(function (a) { a.setAttribute('target', '_parent'); });
     try { await corpo(); } catch (e) { console.error(e); }
   }
 
